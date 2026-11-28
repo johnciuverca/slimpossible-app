@@ -88,6 +88,45 @@ for (const width of [1280, 320]) {
       const groupTrigger = page.locator('.group-switcher-trigger')
       await expect(active).toHaveCount(1)
       await expect(groupTrigger).toBeVisible()
+      const geometry = await page.evaluate(() => {
+        const nav = document.querySelector('.contextual-subnav')!
+        const scroll = nav.querySelector('.contextual-subnav-scroll')!
+        const selected = nav.querySelector('a[aria-current="page"]')!
+        const main = document.querySelector('.app-shell-main')!
+        const mainStyle = getComputedStyle(main)
+        const navRect = nav.getBoundingClientRect()
+        const scrollRect = scroll.getBoundingClientRect()
+        const selectedRect = selected.getBoundingClientRect()
+        const mainRect = main.getBoundingClientRect()
+        const scrollStyle = getComputedStyle(scroll)
+        return {
+          navHeight: navRect.height,
+          scrollHeight: scrollRect.height,
+          activeHeight: selectedRect.height,
+          activeLeft: selectedRect.left,
+          activeTop: selectedRect.top,
+          scrollTop: scrollRect.top,
+          scrollPaddingTop: Number.parseFloat(scrollStyle.paddingTop),
+          scrollPaddingBottom: Number.parseFloat(scrollStyle.paddingBottom),
+          contentLeft: mainRect.left + Number.parseFloat(mainStyle.paddingLeft),
+        }
+      })
+      expect(geometry.activeHeight).toBe(44)
+      expect(geometry.scrollHeight - geometry.activeHeight).toBe(12)
+      expect(geometry.activeTop - geometry.scrollTop).toBe(
+        geometry.scrollPaddingTop,
+      )
+      expect(geometry.activeTop - geometry.scrollTop).toBe(6)
+      expect(geometry.scrollPaddingBottom).toBe(6)
+      expect(geometry.activeLeft).toBeCloseTo(geometry.contentLeft, 0)
+      expect(geometry.navHeight).toBeGreaterThanOrEqual(57)
+      await sections.screenshot({
+        path: test
+          .info()
+          .outputPath(
+            `subnav-${name.startsWith('Group') ? 'group' : 'dashboard'}-${width}.png`,
+          ),
+      })
       const activeStyle = await active.evaluate((element) => {
         const style = getComputedStyle(element)
         const rect = element.getBoundingClientRect()

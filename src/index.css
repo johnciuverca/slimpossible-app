@@ -1552,7 +1552,7 @@ body {
 .contextual-subnav-scroll {
   max-width: 1280px;
   margin-inline: auto;
-  padding-inline: 16px;
+  padding: 6px 1rem;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   scrollbar-width: thin;
@@ -1588,7 +1588,7 @@ body {
 }
 @media (min-width: 640px) {
   .contextual-subnav-scroll {
-    padding-inline: 32px;
+    padding-inline: 24px;
   }
 }
 @media (max-width: 640px) {
@@ -2082,7 +2082,7 @@ body {
 .group-context-subnav .contextual-subnav-scroll {
   min-width: 0;
   margin: 0;
-  padding: 0;
+  padding: 6px 0;
 }
 .group-subnav-actions {
   --color-forest-100: #173b35;
