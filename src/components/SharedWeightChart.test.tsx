@@ -5,7 +5,7 @@ import { sharedChartTheme } from './sharedChartTheme'
 
 afterEach(cleanup)
 
-it('retains overlapping weekly means in narrow ranges and connects summaries to recent daily points', () => {
+it('restores a daily point when a narrow range clips a weekly summary to one date', () => {
   const { container } = render(
     <SharedWeightChart
       title="Ranges"
@@ -58,32 +58,15 @@ it('retains overlapping weekly means in narrow ranges and connects summaries to 
   const start = screen.getByRole('slider', { name: 'Visible range start' })
   fireEvent.keyDown(start, { key: 'ArrowRight' })
   fireEvent.keyDown(start, { key: 'ArrowRight' })
-  const summary = screen.getByRole('button', { name: /Weekly average 81 kg/ })
-  expect(summary).toHaveAttribute('data-date', '2026-09-03')
-  expect(summary).toHaveAttribute(
-    'aria-label',
-    expect.stringContaining('01.09.2026 to 03.09.2026'),
-  )
-  fireEvent.click(summary)
-  expect(
-    screen.getByRole('button', { name: /^Expand week$/ }),
-  ).toBeInTheDocument()
+  const clippedPoint = screen.getByRole('button', {
+    name: 'Original September third',
+  })
+  expect(clippedPoint).toHaveAttribute('data-date', '2026-09-03')
   expect(
     container.querySelector('circle[data-date="2026-09-03"][data-chart-point]'),
-  ).toHaveAttribute('data-point-kind', 'weekly-summary')
-  fireEvent.click(screen.getByRole('button', { name: /^Expand week$/ }))
-  expect(
-    screen.getByRole('button', { name: 'Original September third' }),
-  ).toHaveAttribute('data-value', '82')
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Back to weekly averages' }),
-  )
-  expect(
-    screen.getByRole('button', { name: /Weekly average 81 kg/ }),
-  ).toHaveAttribute('data-value', '81')
-  expect(
-    screen.getByRole('button', { name: /Weekly average 81 kg/ }),
-  ).toHaveFocus()
+  ).toHaveAttribute('data-point-kind', 'recorded')
+  expect(clippedPoint).toHaveAttribute('data-value', '82')
+  expect(screen.queryByRole('button', { name: /^Expand week$/ })).toBeNull()
 })
 
 it('requires explicit actions to expand weekly summaries and edit daily points', () => {
@@ -122,14 +105,12 @@ it('requires explicit actions to expand weekly summaries and edit daily points',
   fireEvent.keyDown(summary, { key: 'Enter' })
   expect(activate).not.toHaveBeenCalled()
   expect(screen.getByRole('tooltip')).toHaveTextContent(
-    /^31\.08\.2026 – 06\.09\.2026$/,
+    /^Weekly average 81 kg · 31\.08\.2026 – 06\.09\.2026$/,
   )
-  expect(screen.getByRole('tooltip')).not.toHaveTextContent(
-    /Weekly average|recorded weigh-ins|Expand week/,
-  )
+  expect(screen.getByRole('tooltip')).not.toHaveTextContent(/Expand week/)
   expect(
     screen.getByRole('group', {
-      name: /Weekly average 81 kg.*2 recorded weigh-ins/,
+      name: /Weekly average 81 kg.*31\.08\.2026 – 06\.09\.2026/,
     }),
   ).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /^Expand week$/ })).toHaveFocus()
@@ -231,6 +212,47 @@ it('marks estimates as hollow and requires an explicit Record weight action', ()
   expect(onPointActivate).toHaveBeenCalledTimes(2)
 })
 
+it('summarizes only actual records inside the selected range and handles a single record without inventing change', () => {
+  render(
+    <SharedWeightChart
+      title="Range summary"
+      description="Actual range change."
+      yLabel="Weight (kg)"
+      min={80}
+      max={95}
+      points={[
+        { date: '2026-10-01', value: 90, title: 'First actual' },
+        { date: '2026-10-16', value: 88, title: 'Second actual' },
+        {
+          date: '2026-10-22',
+          value: 87,
+          estimated: true,
+          title: 'Estimate',
+        },
+        { date: '2026-10-29', value: 87, title: 'Latest actual' },
+      ]}
+    />,
+  )
+
+  expect(
+    screen.getByRole('status', {
+      name: 'Actual record change in selected chart range',
+    }),
+  ).toHaveTextContent('Actual change: −3 kg actual · 01.10.2026–29.10.2026')
+  fireEvent.click(screen.getByRole('button', { name: 'Show last 2 weeks' }))
+  expect(
+    screen.getByRole('status', {
+      name: 'Actual record change in selected chart range',
+    }),
+  ).toHaveTextContent('Actual change: −1 kg actual · 16.10.2026–29.10.2026')
+  fireEvent.click(screen.getByRole('button', { name: 'Show last 1 week' }))
+  expect(
+    screen.getByRole('status', {
+      name: 'Actual record change in selected chart range',
+    }),
+  ).toHaveTextContent('Actual change: 1 actual record · 29.10.2026')
+})
+
 it('shares axis, weekly date ticks, numeric labels and exact tooltips without bridging missing days', () => {
   render(
     <SharedWeightChart
@@ -314,6 +336,102 @@ it('keeps member-series connections solid and fully opaque through estimates', (
   expect(estimate?.querySelector('title')).toHaveTextContent(
     'Estimated — 89.75 kg',
   )
+})
+
+it('summarizes only visible authorized chart series', () => {
+  render(
+    <SharedWeightChart
+      title="Shared chart"
+      description="Shared entries only."
+      yLabel="Weight (kg)"
+      min={70}
+      max={100}
+      hiddenSeriesIds={new Set(['member-b'])}
+      series={[
+        {
+          id: 'member-a',
+          color: 'green',
+          rangeLabel: 'Ava',
+          points: [
+            { date: '2026-10-01', value: 90, title: 'Ava first' },
+            { date: '2026-10-29', value: 87, title: 'Ava latest' },
+          ],
+        },
+        {
+          id: 'member-b',
+          color: 'blue',
+          rangeLabel: 'Bea',
+          points: [
+            { date: '2026-10-01', value: 75, title: 'Bea first' },
+            { date: '2026-10-29', value: 70, title: 'Bea latest' },
+          ],
+        },
+      ]}
+    />,
+  )
+
+  const summary = screen.getByRole('status', {
+    name: 'Actual record change in selected chart range',
+  })
+  expect(summary).toHaveTextContent('Ava: −3 kg actual · 01.10.2026–29.10.2026')
+  expect(summary).not.toHaveTextContent('Bea')
+})
+
+it('keeps a clipped single-date week as its source daily point without expansion', () => {
+  render(
+    <SharedWeightChart
+      title="Weekly range boundary"
+      description="Actual records remain daily when one date is visible."
+      yLabel="Weight (kg)"
+      min={80}
+      max={100}
+      compactOlderHistory
+      series={[
+        {
+          id: 'member-a',
+          color: 'green',
+          rangeLabel: 'Ava',
+          points: [
+            { date: '2026-11-16', value: 92, title: 'Nov 16 actual' },
+            { date: '2026-11-20', value: 90, title: 'Nov 20 actual' },
+            { date: '2026-11-23', value: 89, title: 'Nov 23 actual' },
+            { date: '2026-11-30', value: 88, title: 'Nov 30 actual' },
+          ],
+        },
+      ]}
+    />,
+  )
+  const chart = () => screen.getByRole('img', { name: /Weekly range boundary/ })
+  expect(
+    chart().querySelectorAll('circle[data-point-kind="weekly-summary"]'),
+  ).toHaveLength(1)
+  fireEvent.click(
+    chart().querySelector(
+      'circle[data-point-kind="weekly-summary"][data-chart-point]',
+    )!,
+  )
+  fireEvent.click(screen.getByRole('button', { name: /^Expand week$/ }))
+  expect(
+    chart().querySelectorAll('circle[data-point-kind="weekly-summary"]'),
+  ).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: 'Show last 2 weeks' }))
+
+  expect(
+    chart().querySelectorAll('circle[data-point-kind="weekly-summary"]'),
+  ).toHaveLength(0)
+  for (const date of ['2026-11-20', '2026-11-23']) {
+    const point = chart().querySelector(
+      `circle[data-point-kind="recorded"][data-date="${date}"]`,
+    )
+    expect(point).toBeInTheDocument()
+    expect(
+      point?.parentElement?.querySelector('[data-visual-marker]'),
+    ).toHaveAttribute('data-visual-marker', 'daily')
+    expect(
+      point?.parentElement?.querySelector('[data-visual-marker]'),
+    ).toHaveAttribute('r', '3')
+  }
+  expect(screen.queryByRole('button', { name: 'Expand week' })).toBeNull()
 })
 
 it('centers endpoint values on their own dots and staggers a crowded run vertically', () => {

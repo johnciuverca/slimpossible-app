@@ -341,7 +341,7 @@ for (const width of [320, 390, 430, 1280]) {
     await expect(chart).toHaveAccessibleName(/5 saved weigh-ins/)
     await expect(
       chart.locator('[data-point-kind="weekly-summary"]'),
-    ).toHaveCount(3)
+    ).toHaveCount(1)
     await expect(chart).not.toContainText('Other account secret')
     await expect(chart).not.toContainText('Private weekly fixture note')
     await expect(chart.locator('[data-value="200"]')).toHaveCount(0)
@@ -385,7 +385,7 @@ for (const width of [320, 390, 430, 1280]) {
       .getByRole('button', { name: 'Close weight editor', exact: true })
       .click()
     const summary = chart.getByRole('button', {
-      name: /Weekly average 89 kg.*2 recorded weigh-ins/,
+      name: /Weekly average 89 kg/,
     })
     await expect(summary).toBeVisible()
     await page.screenshot({
@@ -398,9 +398,15 @@ for (const width of [320, 390, 430, 1280]) {
       /\d{2}\.\d{2}\.\d{4} – \d{2}\.\d{2}\.\d{4}/,
     )
     await expect(summaryDetails).toHaveCSS('font-size', '8.5px')
-    await expect(summaryDetails).not.toContainText(
-      /Weekly average|recorded|Expand week/,
+    await expect(summaryDetails).toContainText(
+      /Weekly average \d+(?:\.\d+)? kg/,
     )
+    await expect(summaryDetails).not.toContainText(/recorded|weigh-in|Ava|Ben/i)
+    await expect(summaryDetails).not.toContainText(/Expand week/)
+    await expect(summaryDetails).toHaveCSS('white-space', 'normal')
+    const detailsBox = (await summaryDetails.boundingBox())!
+    expect(detailsBox.x).toBeGreaterThanOrEqual(0)
+    expect(detailsBox.x + detailsBox.width).toBeLessThanOrEqual(width)
     await page.screenshot({
       path: testInfo.outputPath(`dashboard-weekly-details-${width}.png`),
       fullPage: true,
@@ -497,7 +503,7 @@ for (const width of [320, 390, 430, 1280]) {
       sharedChallengeIds: ['dashboard-active'],
     })
     const restored = chart.getByRole('button', {
-      name: /Weekly average 89.5 kg.*2 recorded weigh-ins/,
+      name: /Weekly average 89.5 kg/,
     })
     await expect(restored).toBeVisible()
     const estimate = chart.locator(
@@ -546,8 +552,16 @@ for (const width of [320, 390, 430, 1280]) {
     await expect(chart).toHaveAccessibleName(/6 saved weigh-ins/)
     const start = page.getByRole('slider', { name: 'Visible range start' })
     await start.press('ArrowRight')
-    await expect(restored).toHaveAttribute('data-value', '89.5')
-    await expect(restored).toHaveAttribute('data-date', dates[1])
+    await expect(
+      chart.locator('[data-point-kind="weekly-summary"]'),
+    ).toHaveCount(0)
+    const clippedSourcePoint = chart.locator(
+      `circle[data-point-kind="recorded"][data-date="${dates[1]}"]`,
+    )
+    await expect(clippedSourcePoint).toHaveAttribute('data-value', '88')
+    await expect(
+      clippedSourcePoint.locator('xpath=..').locator('[data-visual-marker]'),
+    ).toHaveAttribute('data-visual-marker', 'daily')
     await page.screenshot({
       path: testInfo.outputPath(`dashboard-weekly-range-${width}.png`),
       fullPage: true,

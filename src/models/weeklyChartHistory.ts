@@ -32,18 +32,19 @@ export function compactWeeklyHistory(
             monday(day(point.date)) === start && day(point.date) < cutoff,
         )
       const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date))
+      if (new Set(sorted.map((point) => point.date)).size < 2) return entries
       const value =
         entries.reduce((sum, point) => sum + point.value, 0) / entries.length
       const coveredEnd = Math.min(start + 6, cutoff - 1)
       const dateRange = `${formatChartDate(dateAt(start))} – ${formatChartDate(dateAt(coveredEnd))}`
-      const details = `${member.title ?? member.id}: Weekly average ${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value)} kg; ${dateRange}; recorded dates ${formatChartDate(sorted[0].date)} to ${formatChartDate(sorted.at(-1)!.date)}; ${entries.length} recorded weigh-ins.`
+      const tooltip = `Weekly average ${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value)} kg · ${dateRange}`
       return [
         {
           date: sorted[0].date,
           value,
-          title: details,
-          tooltip: dateRange,
-          markerLabel: details,
+          title: tooltip,
+          tooltip,
+          markerLabel: tooltip,
           label: new Intl.NumberFormat(undefined, {
             maximumFractionDigits: 2,
           }).format(value),

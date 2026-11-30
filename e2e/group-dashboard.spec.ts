@@ -1249,6 +1249,12 @@ for (const width of [320, 390, 430, 1280, 1920]) {
             {
               member_key: 'opaque-member-a',
               display_name: 'Ava',
+              recorded_date: '2026-09-09',
+              weight_kg: 88,
+            },
+            {
+              member_key: 'opaque-member-a',
+              display_name: 'Ava',
               recorded_date: '2026-09-15',
               weight_kg: 88,
             },
@@ -1257,6 +1263,12 @@ for (const width of [320, 390, 430, 1280, 1920]) {
               display_name: 'Ben',
               recorded_date: '2026-09-08',
               weight_kg: 81,
+            },
+            {
+              member_key: 'opaque-member-b',
+              display_name: 'Ben',
+              recorded_date: '2026-09-09',
+              weight_kg: 82,
             },
             {
               member_key: 'opaque-member-b',
@@ -1363,7 +1375,7 @@ for (const width of [320, 390, 430, 1280, 1920]) {
       })
     }
     const summary = page.getByRole('button', {
-      name: /Weekly average 89 kg.*2 recorded weigh-ins/,
+      name: /Weekly average 89 kg/,
     })
     await expect(summary).toHaveCount(1)
     const originalX = await summary.getAttribute('cx')
@@ -1374,7 +1386,7 @@ for (const width of [320, 390, 430, 1280, 1920]) {
       )
     await expect(summary).toHaveAttribute(
       'aria-label',
-      /Weekly average 89 kg.*2 recorded weigh-ins/,
+      /Weekly average 89 kg.*31\.08\.2026 – 06\.09\.2026/,
     )
     await expect(
       page.locator('circle[data-visual-marker="weekly"]').first(),
@@ -1414,6 +1426,17 @@ for (const width of [320, 390, 430, 1280, 1920]) {
         markers.map((marker) => marker.getAttribute('cx')),
       )
     expect(new Set(aligned).size).toBe(1)
+    // Sep 15 has only one actual date for Ava, so it remains a daily point.
+    await expect(
+      page.locator(
+        'circle[data-point-kind="recorded"][data-series-id="opaque-member-a"][data-date="2026-09-15"]',
+      ),
+    ).toHaveCount(1)
+    await expect(
+      page.locator(
+        'circle[data-point-kind="weekly-summary"][data-series-id="opaque-member-a"][data-date="2026-09-15"]',
+      ),
+    ).toHaveCount(0)
     console.log('compressed-slot-bounds', width, {
       xs,
       spacing,
@@ -1421,13 +1444,14 @@ for (const width of [320, 390, 430, 1280, 1920]) {
     })
     await summary.focus()
     const details = page.getByRole('tooltip')
-    await expect(details).toHaveText('31.08.2026 – 06.09.2026')
-    await expect(details).not.toContainText(
-      /Weekly average|recorded|Expand week/,
-    )
+    await expect(details).toContainText(/Weekly average \d+(?:\.\d+)? kg/)
+    await expect(details).toContainText(/31\.08\.2026 – 06\.09\.2026/)
+    await expect(details).not.toContainText(/recorded|weigh-in|Ava|Ben/i)
+    await expect(details).not.toContainText(/Expand week/)
+    await expect(details).toHaveCSS('white-space', 'normal')
     await expect(
       page.getByRole('group', {
-        name: /Weekly average 89 kg.*2 recorded weigh-ins/,
+        name: /Weekly average 89 kg.*31\.08\.2026 – 06\.09\.2026/,
       }),
     ).toBeVisible()
     const expandSummary = page.getByRole('button', {
@@ -1531,38 +1555,28 @@ for (const width of [320, 390, 430, 1280, 1920]) {
     await expect(
       page.locator('path[data-series="weekly-summary-connection"]'),
     ).not.toHaveCount(0)
+    const originalRangeStart = await page
+      .getByRole('slider', { name: 'Visible range start' })
+      .getAttribute('aria-valuenow')
     await page
       .getByRole('slider', { name: 'Visible range start' })
       .press('ArrowRight')
-    await expect(summary).toHaveAttribute('data-date', '2026-09-02')
-    await expect(summary).toHaveAttribute('data-value', '89')
-    const selectedStart = await page
-      .getByRole('slider', { name: 'Visible range start' })
-      .getAttribute('aria-valuenow')
-    await summary.focus()
-    await expect(page.getByRole('tooltip')).toContainText(
-      '31.08.2026 – 06.09.2026',
-    )
-    await page.keyboard.press('Enter')
-    const expandChartWeek = page.getByRole('button', {
-      name: 'Expand week',
-      exact: true,
-    })
-    await expect(expandChartWeek).toBeFocused()
-    await page.keyboard.press('Enter')
     await expect(summary).toHaveCount(0)
-    await expectVisibleCollapse('charts')
-    await expect(
-      page.locator(
-        'circle[data-point-kind="recorded"][data-date="2026-09-02"]',
-      ),
-    ).toHaveCount(1)
-    await page.getByRole('button', { name: 'Back to weekly averages' }).click()
+    const clippedDailyPoint = page.locator(
+      'circle[data-point-kind="recorded"][data-series-id="opaque-member-a"][data-date="2026-09-02"]',
+    )
+    await expect(clippedDailyPoint).toHaveAttribute('data-value', '88')
+    await clippedDailyPoint.focus()
+    await expect(page.getByRole('tooltip')).toContainText('88 kg')
+    await expect(page.getByRole('tooltip')).not.toContainText('Weekly average')
+    await page
+      .getByRole('slider', { name: 'Visible range start' })
+      .press('ArrowLeft')
+    await expect(summary).toHaveAttribute('data-date', '2026-09-01')
     await expect(summary).toHaveAttribute('data-value', '89')
-    await expect(summary).toBeFocused()
     await expect(
       page.getByRole('slider', { name: 'Visible range start' }),
-    ).toHaveAttribute('aria-valuenow', selectedStart!)
+    ).toHaveAttribute('aria-valuenow', originalRangeStart!)
     await page.screenshot({
       path: testInfo.outputPath(`weekly-charts-range-${width}.png`),
       fullPage: true,

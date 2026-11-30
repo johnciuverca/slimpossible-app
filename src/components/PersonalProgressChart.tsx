@@ -52,9 +52,12 @@ export function PersonalProgressChart({
     label: formatWeight(point.weightKg),
     markerLabel: `Recorded weight on ${formatChartDate(point.date)}`,
     tooltip: (
-      <span className="whitespace-nowrap">
-        {formatChartDate(point.date)}: {formatWeight(point.weightKg)} kg
-      </span>
+      <>
+        Recorded —{' '}
+        <span className="whitespace-nowrap">
+          {formatChartDate(point.date)}: {formatWeight(point.weightKg)} kg
+        </span>
+      </>
     ),
     title: `${formatChartDate(point.date)}: ${formatWeight(point.weightKg)} kg recorded`,
   }))

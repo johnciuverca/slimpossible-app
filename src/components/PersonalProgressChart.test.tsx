@@ -8,6 +8,37 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('keeps a clipped one-date week daily in the Dashboard chart', () => {
+  const weighIns = ['2026-11-16', '2026-11-20', '2026-11-23', '2026-11-30'].map(
+    (date, index) => ({
+      date,
+      weightKg: 92 - index,
+      participantId: 'own',
+    }),
+  )
+  render(<PersonalProgressChart compactOlderHistory weighIns={weighIns} />)
+  const chart = screen.getByRole('img', { name: /Personal weight history/ })
+  expect(
+    chart.querySelectorAll('circle[data-point-kind="weekly-summary"]'),
+  ).toHaveLength(1)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Show last 2 weeks' }))
+
+  expect(
+    chart.querySelectorAll('circle[data-point-kind="weekly-summary"]'),
+  ).toHaveLength(0)
+  for (const date of ['2026-11-20', '2026-11-23']) {
+    const point = chart.querySelector(
+      `circle[data-point-kind="recorded"][data-date="${date}"]`,
+    )
+    expect(point).toBeInTheDocument()
+    expect(
+      point?.parentElement?.querySelector('[data-visual-marker]'),
+    ).toHaveAttribute('data-visual-marker', 'daily')
+  }
+  expect(screen.queryByRole('button', { name: /^Expand week$/ })).toBeNull()
+})
+
 it('reuses weekly compression for personal points with source counts and original edit callbacks', () => {
   const onPointActivate = vi.fn()
   const records = [
@@ -30,7 +61,7 @@ it('reuses weekly compression for personal points with source counts and origina
   )
   expect(
     container.querySelectorAll('[data-point-kind="weekly-summary"]'),
-  ).toHaveLength(3)
+  ).toHaveLength(1)
   expect(
     Array.from(
       container.querySelectorAll('text.chart-value'),
@@ -39,31 +70,18 @@ it('reuses weekly compression for personal points with source counts and origina
   ).toEqual(['89', '84'])
   const start = screen.getByRole('slider', { name: 'Visible range start' })
   fireEvent.keyDown(start, { key: 'ArrowRight' })
-  const summary = screen.getByRole('button', {
-    name: /Weekly average 89 kg.*2 recorded weigh-ins/,
-  })
-  expect(summary).toHaveAttribute('data-date', '2026-09-02')
-  fireEvent.keyDown(summary, { key: 'Enter' })
-  expect(onPointActivate).not.toHaveBeenCalled()
-  expect(screen.getByRole('button', { name: /^Expand week$/ })).toHaveFocus()
-  fireEvent.click(screen.getByRole('button', { name: /^Expand week$/ }))
   const daily = screen.getByRole('button', {
     name: 'Recorded weight on 02.09.2026',
   })
+  expect(daily).toHaveAttribute('data-date', '2026-09-02')
+  expect(daily).toHaveAttribute('data-value', '88')
+  expect(screen.queryByRole('button', { name: /^Expand week$/ })).toBeNull()
   fireEvent.click(daily)
   expect(onPointActivate).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: /^Edit weight$/ }))
   expect(onPointActivate).toHaveBeenCalledWith(
     expect.objectContaining({ date: '2026-09-02', value: 88 }),
   )
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Back to weekly averages' }),
-  )
-  expect(
-    screen.getByRole('button', {
-      name: /Weekly average 89 kg.*2 recorded weigh-ins/,
-    }),
-  ).toHaveFocus()
   fireEvent.click(screen.getByRole('button', { name: 'Show last 1 week' }))
   expect(screen.getByRole('img')).toHaveAccessibleName(
     /Range contains 1 of 5 recorded entries/,
@@ -191,7 +209,9 @@ it('fits a Dashboard personal trend inside its card while keeping range controls
     'circle[data-point-kind="recorded"][data-chart-point]',
   )!
   fireEvent.pointerDown(point, { pointerType: 'touch' })
-  expect(screen.getByRole('tooltip')).toHaveTextContent(/01\.01\.2025: 100 kg/)
+  expect(screen.getByRole('tooltip')).toHaveTextContent(
+    /Recorded — 01\.01\.2025: 100 kg/,
+  )
 })
 
 it('labels one point per extreme, one point on equal values, and updates extremes with the selected range', () => {
