@@ -107,13 +107,13 @@ for (const width of [1280, 390]) {
       width <= 600 ? '0 0 320 266' : /^0 0 \d+ 320$/,
     )
     const firstPoint = chart
-      .locator('circle[data-point-kind="weekly-summary"][data-value="80.3"]')
+      .locator('circle[data-point-kind="recorded"][data-value="80.3"]')
       .first()
     await firstPoint.hover()
     const pointTooltip = page.getByRole('tooltip')
     await expect(pointTooltip).toBeVisible()
     await expect(pointTooltip).toHaveText(
-      /\d{2}\.\d{2}\.\d{4} – \d{2}\.\d{2}\.\d{4}/,
+      /Recorded — \d{2}\.\d{2}\.\d{4}: 80\.3 kg/,
     )
     await expect(pointTooltip.locator('..')).toHaveClass(/bg-panel/)
     await firstPoint.focus()
@@ -127,7 +127,7 @@ for (const width of [1280, 390]) {
       await firstPoint.dispatchEvent('pointerdown', { pointerType: 'touch' })
       await expect(pointTooltip).toBeVisible()
       await expect(pointTooltip).toHaveText(
-        /\d{2}\.\d{2}\.\d{4} – \d{2}\.\d{2}\.\d{4}/,
+        /Recorded — \d{2}\.\d{2}\.\d{4}: 80\.3 kg/,
       )
       await page.keyboard.press('Escape')
     }

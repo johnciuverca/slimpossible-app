@@ -341,7 +341,7 @@ for (const width of [320, 390, 430, 1280]) {
     await expect(chart).toHaveAccessibleName(/5 saved weigh-ins/)
     await expect(
       chart.locator('[data-point-kind="weekly-summary"]'),
-    ).toHaveCount(3)
+    ).toHaveCount(1)
     await expect(chart).not.toContainText('Other account secret')
     await expect(chart).not.toContainText('Private weekly fixture note')
     await expect(chart.locator('[data-value="200"]')).toHaveCount(0)
