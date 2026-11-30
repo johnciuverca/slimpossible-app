@@ -156,11 +156,45 @@ body {
 
 .record-weight-fields {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
 }
 
 .record-weight-fields > * {
+  min-width: 0;
+}
+
+.record-weight-labeled-field {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  background: var(--color-panel);
+  padding: 0.25rem 0.75rem 0.5rem;
+}
+
+.record-weight-labeled-field:focus-within {
+  border-color: var(--color-forest-700);
+  box-shadow: 0 0 0 2px var(--color-forest-100);
+}
+
+.record-weight-labeled-field:has([aria-invalid='true']) {
+  border-color: var(--color-danger-800);
+}
+
+.record-weight-labeled-field > legend {
+  max-width: calc(100% - 0.5rem);
+  overflow-wrap: anywhere;
+  padding: 0 0.25rem;
+  color: var(--color-ink);
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: normal;
+}
+
+.record-weight-labeled-field > div {
   min-width: 0;
 }
 
@@ -175,23 +209,12 @@ body {
   display: flex;
   width: 100%;
   min-width: 0;
-  height: 3rem;
+  height: auto;
   align-items: center;
-  margin-top: 0.5rem;
-  overflow: hidden;
-  border: 1px solid var(--color-line);
-  border-radius: 0.75rem;
-  background: var(--color-panel);
-  padding: 0 1rem;
-}
-
-.record-weight-field-shell:focus-within {
-  border-color: var(--color-forest-700);
-  box-shadow: 0 0 0 2px var(--color-forest-100);
-}
-
-.record-weight-field-shell.has-error {
-  border-color: var(--color-danger-800);
+  margin: 0;
+  overflow: visible;
+  background: transparent;
+  padding: 0;
 }
 
 .record-weight-shell-control {
@@ -200,7 +223,7 @@ body {
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  height: 100%;
+  min-height: 44px;
   margin: 0;
   overflow: hidden;
   border: 0;
@@ -224,7 +247,7 @@ body {
   display: flex;
   width: 100%;
   min-width: 0;
-  height: 100%;
+  height: 44px;
   align-items: center;
   margin: 0;
   text-align: left;
@@ -239,8 +262,59 @@ body {
   display: none;
 }
 
+.record-weight-note-input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 7rem;
+  border: 0;
+  outline: none;
+  background: transparent;
+  padding: 0.25rem;
+  color: var(--color-ink);
+  resize: vertical;
+}
+
+.record-weight-note-input:focus {
+  box-shadow: none;
+}
+
+.record-weight-note-toggle {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--color-ink);
+  text-align: left;
+}
+
+.record-weight-note-toggle > span:first-child {
+  margin-left: -0.75rem;
+}
+
+.record-weight-actions > button {
+  position: relative;
+  top: 0.5rem;
+}
+
+.record-weight-actions {
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+
 .record-weight-actions {
   padding-bottom: calc(env(safe-area-inset-bottom) + 1rem);
+}
+
+@media (max-width: 359px) {
+  .record-weight-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (min-width: 768px) and (min-height: 501px) {
@@ -250,15 +324,6 @@ body {
     max-width: 36rem;
     border-radius: 1.5rem;
     padding: 2rem;
-  }
-
-  .record-weight-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
-  }
-
-  .record-weight-note-toggle {
-    display: none;
   }
 
   .record-weight-note-content.is-collapsed {
@@ -284,19 +349,14 @@ body {
   padding: 1.25rem;
 }
 
-.record-weight-dialog[data-compact-viewport] .record-weight-fields {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-}
-
 .record-weight-dialog[data-compact-viewport]:not([data-narrow-fields])
   .record-weight-fields {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
 }
 
-.record-weight-dialog[data-compact-viewport] .record-weight-note-toggle {
-  display: flex;
+.record-weight-dialog[data-compact-viewport][data-narrow-fields]
+  .record-weight-fields {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .record-weight-dialog[data-compact-viewport]
@@ -961,6 +1021,13 @@ body {
 
 @media (max-width: 639px) {
   .dashboard-shell .app-shell-main:has(.dashboard-workspace) {
+    max-width: none;
+    padding-inline: 16px;
+  }
+  .dashboard-shell .dashboard-workspace {
+    max-width: none;
+  }
+  .dashboard-shell .app-shell-main:has(.dashboard-workspace) {
     padding-block-start: 0.5rem;
   }
   .dashboard-shell #dashboard-overview-panel > :not(:first-child),
@@ -1201,6 +1268,92 @@ body {
 .chart-value {
   fill: var(--color-ink);
 }
+.dashboard-personal-chart-card {
+  --color-page: #0b121b;
+  --color-line: #354353;
+  --color-ink: #f1f6fa;
+  --color-ink-muted: #b5c1d0;
+  border-color: #354353;
+  background: #111c28;
+  color: #f1f6fa;
+  color-scheme: dark;
+}
+.dashboard-personal-chart-card .group-overview-chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 12px 4px;
+}
+.dashboard-personal-chart-card .group-overview-chart-heading {
+  flex: 0 0 auto;
+  color: #f4f7fb;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.dashboard-personal-chart-card .group-overview-axis-title {
+  fill: #d6e0e9;
+}
+.dashboard-personal-chart-card [aria-label='Quick date ranges'] {
+  gap: 6px;
+}
+.dashboard-personal-chart-card
+  .group-overview-chart-controls
+  [aria-label='Quick date ranges'] {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 0;
+  width: auto;
+  margin: 0 0 0 auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #354353;
+  border-radius: 8px;
+  background: #111c28;
+}
+.dashboard-personal-chart-card [aria-label='Quick date ranges'] button {
+  min-height: 44px;
+  min-width: 40px;
+  border-radius: 999px;
+  border-color: #354353;
+  padding-inline: 12px;
+}
+.dashboard-personal-chart-card
+  .group-overview-chart-controls
+  [aria-label='Quick date ranges']
+  button {
+  min-height: 32px;
+  min-width: 36px;
+  padding-inline: 8px;
+  border: 0;
+  border-right: 1px solid #354353;
+  border-radius: 0;
+}
+.dashboard-personal-chart-card
+  .group-overview-chart-controls
+  [aria-label='Quick date ranges']
+  button:last-child {
+  border-right: 0;
+}
+.dashboard-personal-chart-card
+  .group-overview-chart-controls
+  [aria-label='Quick date ranges']
+  button[aria-pressed='true'] {
+  border-color: #31dbb0;
+  background: #145447;
+  color: #f1fffb;
+}
+.dashboard-personal-chart-card .chart-value {
+  fill: #f7fbff;
+  font-weight: 800;
+  paint-order: stroke;
+  stroke: #111c28;
+  stroke-linejoin: round;
+  stroke-width: 3px;
+}
 .personal-weight-chart circle:focus-visible {
   outline: 3px solid var(--chart-trend, #a86312);
 }
@@ -1329,6 +1482,29 @@ body {
   color: var(--color-forest-900);
   font-weight: 700;
 }
+.app-shell.signed-in-shell .app-shell-header nav > a,
+.app-shell.signed-in-shell .app-shell-header nav > .group-switcher {
+  box-sizing: border-box;
+  height: 44px;
+  min-height: 44px;
+}
+.app-shell.signed-in-shell
+  .app-shell-header
+  nav
+  > .group-switcher
+  .group-switcher-trigger {
+  box-sizing: border-box;
+  height: 44px;
+  min-height: 44px;
+}
+.app-shell.signed-in-shell
+  .app-shell-header
+  nav
+  .group-switcher-name[aria-current='page'] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-forest-900);
+}
 .app-shell.signed-in-shell
   .app-shell-header
   nav
@@ -1336,6 +1512,19 @@ body {
   border-color: #5f8068;
   background: var(--color-page);
   color: var(--color-ink);
+}
+.app-shell.signed-in-shell
+  .app-shell-header
+  nav
+  .group-switcher-trigger
+  .group-switcher-name:hover,
+.app-shell.signed-in-shell
+  .app-shell-header
+  nav
+  .group-switcher-trigger
+  .group-switcher-name:focus-visible {
+  border-color: transparent;
+  background: transparent;
 }
 .signed-in-shell .account-control summary {
   gap: 10px;
@@ -1363,7 +1552,7 @@ body {
 .contextual-subnav-scroll {
   max-width: 1280px;
   margin-inline: auto;
-  padding-inline: 16px;
+  padding: 6px 1rem;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   scrollbar-width: thin;
@@ -1377,20 +1566,20 @@ body {
   flex-shrink: 0;
 }
 .app-shell.signed-in-shell .app-shell-header .contextual-subnav a {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   padding: 0 16px;
   white-space: nowrap;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  border-radius: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
 }
 .app-shell.signed-in-shell
   .app-shell-header
   .contextual-subnav
   a[aria-current='page'] {
-  border-bottom-color: var(--color-forest-800);
+  border-color: var(--color-line);
   background: var(--color-forest-50);
 }
 .contextual-subnav a:focus-visible {
@@ -1399,7 +1588,7 @@ body {
 }
 @media (min-width: 640px) {
   .contextual-subnav-scroll {
-    padding-inline: 32px;
+    padding-inline: 24px;
   }
 }
 @media (max-width: 640px) {
@@ -1738,6 +1927,7 @@ body {
   border-top: 1px solid #354353;
   padding-top: 10px;
 }
+
 .group-workspace .chart-value {
   fill: #f7fbff;
   font-weight: 800;
@@ -1892,7 +2082,7 @@ body {
 .group-context-subnav .contextual-subnav-scroll {
   min-width: 0;
   margin: 0;
-  padding: 0;
+  padding: 6px 0;
 }
 .group-subnav-actions {
   --color-forest-100: #173b35;
@@ -1952,6 +2142,12 @@ body {
   .group-context-subnav-inner {
     padding-inline: 24px;
   }
+}
+
+/* All is disabled when selected to avoid a redundant action. Keep its active
+   contrast on par with the other selected presets in both chart surfaces. */
+[aria-label='Quick date ranges'] button[aria-pressed='true']:disabled {
+  opacity: 1;
 }
 @media (max-width: 1023px) {
   .group-context-subnav-inner {
@@ -2030,13 +2226,17 @@ body {
 }
 .group-switcher-trigger {
   position: relative;
-  display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) 16px;
+  display: flex;
   align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex: 0 0 44px;
+  align-self: center;
   min-height: 44px;
+  height: 44px;
   width: 180px;
   max-width: 28vw;
-  padding: 0 6px;
+  padding: 0 4px;
   border: 0;
   color: var(--color-ink);
   background: transparent;
@@ -2053,21 +2253,61 @@ body {
   content: '';
   pointer-events: none;
 }
-.group-switcher-trigger > span {
+.group-switcher-trigger[aria-expanded='true']::before {
+  border-color: var(--color-forest-800);
+}
+.group-switcher-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  height: 38px;
   position: relative;
   min-width: 0;
+  flex: 1;
   text-align: center;
-}
-.group-switcher-trigger > span:first-child {
-  grid-column: 2;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  padding: 0 2px;
+  border-radius: 6px;
+  margin: 0 0 0 3px;
 }
-.group-switcher-trigger > span:last-child {
-  grid-column: 3;
+.group-switcher-name[aria-current='page'] {
+  color: var(--color-forest-800);
+  font-weight: 750;
 }
-.group-switcher-trigger:focus-visible {
+.group-switcher-name:empty::after {
+  content: 'Group';
+}
+.group-switcher-arrow::before {
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  border-left: 1px solid var(--color-line);
+  content: '';
+  pointer-events: none;
+}
+.group-switcher-arrow {
+  position: relative;
+  box-sizing: border-box;
+  flex: 0 0 44px;
+  height: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  border-radius: 0 7px 7px 0;
+  margin: 0 0 0 0;
+}
+.group-switcher-arrow svg {
+  transform: translateY(1.5px);
+}
+.group-switcher-name:focus-visible,
+.group-switcher-arrow:focus-visible {
   outline: 2px solid var(--color-forest-800);
   outline-offset: 2px;
 }
@@ -2089,10 +2329,31 @@ body {
 .app-shell.signed-in-shell .group-switcher-panel a {
   display: flex;
   align-items: center;
+  justify-content: center;
+  text-align: center;
   min-height: 44px;
   white-space: normal;
   overflow-wrap: anywhere;
   padding: 8px 10px;
+}
+.group-switcher-divider {
+  margin: 10px 4px 8px;
+  border: 0;
+  border-top: 2px solid var(--color-line);
+}
+.app-shell.signed-in-shell .group-switcher-panel a.group-switcher-manage {
+  gap: 7px;
+  margin-top: 2px;
+  font-weight: 700;
+}
+.group-switcher-manage svg {
+  flex: 0 0 auto;
+  width: 19px;
+  height: 19px;
+}
+.group-switcher-manage:focus-visible {
+  outline: 2px solid var(--color-forest-800);
+  outline-offset: 2px;
 }
 .group-switcher-panel p {
   padding: 10px;
@@ -2103,15 +2364,10 @@ body {
     width: 110px;
     max-width: 28vw;
     font-size: 12px;
-    grid-template-columns: 12px minmax(0, 1fr) 12px;
-    padding-inline: 4px;
+    padding-inline: 2px;
   }
 }
 
-.group-switcher-trigger[aria-current='page']::before {
-  background: #253b2d;
-  border-color: #527b5e;
-}
 .signed-in-shell .contextual-subnav-scroll {
   max-width: none;
 }
@@ -2128,4 +2384,109 @@ body {
 }
 .signed-in-shell .app-shell-brand {
   padding-inline: 0;
+  margin-left: clamp(16px, 9.3vw, 124px);
+  font-size: 1.35rem;
+}
+@media (max-width: 639px) {
+  .signed-in-shell .app-shell-brand {
+    margin-left: clamp(12px, 4vw, 16px);
+    font-size: 17.28px;
+  }
+  .dashboard-personal-chart-card .group-overview-chart-controls {
+    gap: 4px;
+    margin-inline: 16px;
+  }
+  .dashboard-personal-chart-card .group-overview-chart-heading {
+    font-size: 1rem;
+  }
+  .dashboard-personal-chart-card
+    .group-overview-chart-controls
+    [aria-label='Quick date ranges'] {
+    position: relative;
+    flex-wrap: nowrap;
+    gap: 0;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+  .dashboard-personal-chart-card
+    .group-overview-chart-controls
+    [aria-label='Quick date ranges']::before {
+    position: absolute;
+    z-index: 2;
+    inset: 8px 0;
+    border: 1px solid #354353;
+    border-radius: 7px;
+    content: '';
+    pointer-events: none;
+  }
+  .dashboard-personal-chart-card
+    .group-overview-chart-controls
+    [aria-label='Quick date ranges']
+    button {
+    display: grid;
+    position: relative;
+    z-index: 1;
+    width: 44px;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .dashboard-personal-chart-card
+    .group-overview-chart-controls
+    [aria-label='Quick date ranges']
+    .group-overview-range-label {
+    display: grid;
+    box-sizing: border-box;
+    width: 44px;
+    min-width: 44px;
+    max-width: 44px;
+    height: 28px;
+    align-self: center;
+    place-items: center;
+    border-right: 1px solid #354353;
+    background: transparent;
+    color: #e4edf4;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    padding: 0;
+  }
+  .dashboard-personal-chart-card
+    .group-overview-chart-controls
+    [aria-label='Quick date ranges']
+    button:first-child
+    .group-overview-range-label {
+    border-top-left-radius: 6px;
+    border-bottom-left-radius: 6px;
+  }
+  .dashboard-personal-chart-card
+    .group-overview-chart-controls
+    [aria-label='Quick date ranges']
+    button:last-child
+    .group-overview-range-label {
+    border-right: 0;
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+  }
+  .dashboard-personal-chart-card
+    .group-overview-chart-controls
+    [aria-label='Quick date ranges']
+    button[aria-pressed='true']
+    .group-overview-range-label {
+    border-color: #31dbb0;
+    background: #145447;
+    color: #f1fffb;
+  }
+}
+@media (min-width: 640px) {
+  .dashboard-shell .app-shell-main:has(.dashboard-workspace) {
+    max-width: none;
+    padding-inline: 24px;
+  }
+  .dashboard-shell .dashboard-workspace {
+    max-width: none;
+  }
 }
