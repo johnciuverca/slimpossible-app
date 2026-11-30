@@ -36,6 +36,7 @@ export type SharedChartSeries = {
   connectGaps?: boolean
   dashed?: boolean
   title?: string
+  rangeLabel?: string
 }
 
 export type SharedChartLine = {
@@ -69,6 +70,8 @@ const shiftMonths = (value: number, months: number) => {
 }
 const format = (value: number) =>
   new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value)
+const formatSignedChange = (value: number) =>
+  `${value > 0 ? '+' : value < 0 ? '−' : ''}${format(Math.abs(value))} kg`
 
 /** Shared chart presentation only; callers retain ownership of data and semantics. */
 export function SharedWeightChart({
@@ -96,6 +99,7 @@ export function SharedWeightChart({
   compactOverview = false,
   compactOverviewTitle = 'Group progress',
   compactOverviewHeadingId,
+  rangeSummaryLabel = 'Actual change',
   className = 'block h-auto w-full min-w-[600px]',
   viewBox = '0 0 760 266',
 }: {
@@ -123,6 +127,7 @@ export function SharedWeightChart({
   compactOverview?: boolean
   compactOverviewTitle?: string
   compactOverviewHeadingId?: string
+  rangeSummaryLabel?: string
   className?: string
   viewBox?: string
 }) {
@@ -492,6 +497,41 @@ export function SharedWeightChart({
   const renderedSeries = visibleSeries.filter(
     (item) => !hiddenSeriesIds?.has(item.id),
   )
+  const rangeSummaryInputs = [
+    ...(points.length
+      ? [
+          {
+            label: rangeSummaryLabel,
+            points: visiblePoints.filter(
+              (point) => !point.estimated && !point.weeklySummary,
+            ),
+          },
+        ]
+      : []),
+    ...sourceSeries
+      .filter((item) => !hiddenSeriesIds?.has(item.id))
+      .map((item) => ({
+        label: item.rangeLabel ?? rangeSummaryLabel,
+        points: item.points.filter(
+          (point) =>
+            !point.estimated && !point.weeklySummary && inRange(point.date),
+        ),
+      })),
+  ]
+  const rangeSummaryRows = rangeSummaryInputs.map(({ label, points }) => {
+    const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date))
+    const first = sorted[0]
+    const latest = sorted.at(-1)
+    return {
+      label,
+      first,
+      latest,
+      changeKg:
+        first && latest && first.date !== latest.date
+          ? Math.round((latest.value - first.value) * 100) / 100
+          : null,
+    }
+  })
   const extremeSeriesPointIds = new Set<string>()
   if (labelSeriesExtremesOnly) {
     visibleSeries.forEach((item) => {
@@ -1163,6 +1203,29 @@ export function SharedWeightChart({
           </button>
         ) : null}
       </div>
+      {rangeSummaryRows.length ? (
+        <div
+          className={`${compactOverview ? 'mt-1' : 'mt-2'} flex flex-wrap gap-x-3 gap-y-1 text-xs leading-4 text-ink-muted`}
+          data-chart-range-summary
+          role="status"
+          aria-label="Actual record change in selected chart range"
+        >
+          {rangeSummaryRows.map(({ label, first, latest, changeKg }) => (
+            <span
+              className="min-w-0"
+              data-range-summary-member={label}
+              key={label}
+            >
+              <span className="font-semibold text-ink">{label}:</span>{' '}
+              {changeKg === null
+                ? first
+                  ? `1 actual record · ${formatChartDate(first.date)}`
+                  : `No actual records · ${formatChartDate(dateAtDay(startDay))}–${formatChartDate(dateAtDay(endDay))}`
+                : `${formatSignedChange(changeKg)} actual · ${formatChartDate(first!.date)}–${formatChartDate(latest!.date)}`}
+            </span>
+          ))}
+        </div>
+      ) : null}
       <div
         className="relative"
         onPointerLeave={() => {

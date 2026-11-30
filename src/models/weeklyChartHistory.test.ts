@@ -30,7 +30,9 @@ it('uses a common inclusive seven-day cutoff and excludes estimated weights', ()
   expect(result[0].points.map((point) => point.value)).toEqual([80, 82, 84])
   expect(result[0].points[1].weeklySummary).toBe('owner:2026-11-02')
   expect(result[0].points[2].weeklySummary).toBeUndefined()
-  expect(result[0].points[1].tooltip).toBe('02.11.2026 – 03.11.2026')
+  expect(result[0].points[1].tooltip).toBe(
+    'Weekly average 82 kg · 02.11.2026 – 03.11.2026 · 1 recorded weigh-in (02.11.2026–02.11.2026)',
+  )
   expect(result[0].points[1].markerLabel).toContain('Weekly average 82 kg')
   expect(input[0].points).toHaveLength(4)
 })
@@ -47,7 +49,9 @@ it('averages sparse actual records without filling empty weeks and restores orig
   const result = compactWeeklyHistory(input, new Set())
   expect(result[0].points).toHaveLength(2)
   expect(result[0].points[0].value).toBe(81)
-  expect(result[0].points[0].tooltip).toBe('29.12.2025 – 04.01.2026')
+  expect(result[0].points[0].tooltip).toBe(
+    'Weekly average 81 kg · 29.12.2025 – 04.01.2026 · 2 recorded weigh-ins (29.12.2025–01.01.2026)',
+  )
   expect(result[0].points[0].markerLabel).toContain('2 recorded weigh-ins')
   const expanded = compactWeeklyHistory(input, new Set(['owner:2025-12-29']))
   expect(expanded[0].points).toEqual(input[0].points)

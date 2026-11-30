@@ -399,7 +399,7 @@ describe('Group chart history', () => {
     )
     expect(avaPoints.length).toBeGreaterThan(0)
     fireEvent.focus(avaPoints[0])
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Ava —')
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Ava — Estimated')
 
     fireEvent.click(avaToggle)
     expect(avaToggle).toHaveAttribute('aria-pressed', 'false')
@@ -609,7 +609,7 @@ describe('Group chart history', () => {
       'circle[data-point-kind="recorded"][data-chart-point]',
     )!
     fireEvent.focus(firstPoint)
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Ava —')
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Ava — Recorded')
     expect(firstPoint.querySelector('title')).toHaveTextContent('Ava:')
     expect(
       screen.getByRole('list', { name: 'Group chart legend' }),

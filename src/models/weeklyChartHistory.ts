@@ -42,7 +42,7 @@ export function compactWeeklyHistory(
           date: sorted[0].date,
           value,
           title: details,
-          tooltip: dateRange,
+          tooltip: `Weekly average ${new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value)} kg · ${dateRange} · ${entries.length} recorded ${entries.length === 1 ? 'weigh-in' : 'weigh-ins'} (${formatChartDate(sorted[0].date)}–${formatChartDate(sorted.at(-1)!.date)})`,
           markerLabel: details,
           label: new Intl.NumberFormat(undefined, {
             maximumFractionDigits: 2,

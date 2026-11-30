@@ -191,7 +191,9 @@ it('fits a Dashboard personal trend inside its card while keeping range controls
     'circle[data-point-kind="recorded"][data-chart-point]',
   )!
   fireEvent.pointerDown(point, { pointerType: 'touch' })
-  expect(screen.getByRole('tooltip')).toHaveTextContent(/01\.01\.2025: 100 kg/)
+  expect(screen.getByRole('tooltip')).toHaveTextContent(
+    /Recorded — 01\.01\.2025: 100 kg/,
+  )
 })
 
 it('labels one point per extreme, one point on equal values, and updates extremes with the selected range', () => {
