@@ -401,17 +401,26 @@ it('keeps a clipped single-date week as its source daily point without expansion
       ]}
     />,
   )
-  const chart = screen.getByRole('img', { name: 'Weekly range boundary' })
+  const chart = () => screen.getByRole('img', { name: /Weekly range boundary/ })
   expect(
-    chart.querySelectorAll('circle[data-point-kind="weekly-summary"]'),
+    chart().querySelectorAll('circle[data-point-kind="weekly-summary"]'),
   ).toHaveLength(1)
+  fireEvent.click(
+    chart().querySelector(
+      'circle[data-point-kind="weekly-summary"][data-chart-point]',
+    )!,
+  )
+  fireEvent.click(screen.getByRole('button', { name: /^Expand week$/ }))
+  expect(
+    chart().querySelectorAll('circle[data-point-kind="weekly-summary"]'),
+  ).toHaveLength(0)
   fireEvent.click(screen.getByRole('button', { name: 'Show last 2 weeks' }))
 
   expect(
-    chart.querySelectorAll('circle[data-point-kind="weekly-summary"]'),
+    chart().querySelectorAll('circle[data-point-kind="weekly-summary"]'),
   ).toHaveLength(0)
   for (const date of ['2026-11-20', '2026-11-23']) {
-    const point = chart.querySelector(
+    const point = chart().querySelector(
       `circle[data-point-kind="recorded"][data-date="${date}"]`,
     )
     expect(point).toBeInTheDocument()
