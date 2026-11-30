@@ -1558,32 +1558,22 @@ for (const width of [320, 390, 430, 1280, 1920]) {
     await page
       .getByRole('slider', { name: 'Visible range start' })
       .press('ArrowRight')
-    await expect(summary).toHaveAttribute('data-date', '2026-09-02')
-    await expect(summary).toHaveAttribute('data-value', '89')
+    await expect(summary).toHaveCount(0)
+    const clippedDailyPoint = page.locator(
+      'circle[data-point-kind="recorded"][data-series-id="opaque-member-a"][data-date="2026-09-02"]',
+    )
+    await expect(clippedDailyPoint).toHaveAttribute('data-value', '88')
     const selectedStart = await page
       .getByRole('slider', { name: 'Visible range start' })
       .getAttribute('aria-valuenow')
-    await summary.focus()
-    await expect(page.getByRole('tooltip')).toContainText(
-      '31.08.2026 – 06.09.2026',
-    )
-    await page.keyboard.press('Enter')
-    const expandChartWeek = page.getByRole('button', {
-      name: 'Expand week',
-      exact: true,
-    })
-    await expect(expandChartWeek).toBeFocused()
-    await page.keyboard.press('Enter')
-    await expect(summary).toHaveCount(0)
-    await expectVisibleCollapse('charts')
-    await expect(
-      page.locator(
-        'circle[data-point-kind="recorded"][data-date="2026-09-02"]',
-      ),
-    ).toHaveCount(1)
-    await page.getByRole('button', { name: 'Back to weekly averages' }).click()
+    await clippedDailyPoint.focus()
+    await expect(page.getByRole('tooltip')).toContainText('88 kg')
+    await expect(page.getByRole('tooltip')).not.toContainText('Weekly average')
+    await page
+      .getByRole('slider', { name: 'Visible range start' })
+      .press('ArrowLeft')
+    await expect(summary).toHaveAttribute('data-date', '2026-09-01')
     await expect(summary).toHaveAttribute('data-value', '89')
-    await expect(summary).toBeFocused()
     await expect(
       page.getByRole('slider', { name: 'Visible range start' }),
     ).toHaveAttribute('aria-valuenow', selectedStart!)
