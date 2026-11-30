@@ -1375,7 +1375,7 @@ for (const width of [320, 390, 430, 1280, 1920]) {
       })
     }
     const summary = page.getByRole('button', {
-      name: /Weekly average 89 kg.*2 recorded weigh-ins/,
+      name: /Weekly average 89 kg/,
     })
     await expect(summary).toHaveCount(1)
     const originalX = await summary.getAttribute('cx')
@@ -1386,7 +1386,7 @@ for (const width of [320, 390, 430, 1280, 1920]) {
       )
     await expect(summary).toHaveAttribute(
       'aria-label',
-      /Weekly average 89 kg.*2 recorded weigh-ins/,
+      /Weekly average 89 kg.*31\.08\.2026 – 06\.09\.2026/,
     )
     await expect(
       page.locator('circle[data-visual-marker="weekly"]').first(),
@@ -1445,13 +1445,13 @@ for (const width of [320, 390, 430, 1280, 1920]) {
     await summary.focus()
     const details = page.getByRole('tooltip')
     await expect(details).toContainText(/Weekly average \d+(?:\.\d+)? kg/)
-    await expect(details).toContainText(/\d+ recorded weigh-ins/)
     await expect(details).toContainText(/31\.08\.2026 – 06\.09\.2026/)
+    await expect(details).not.toContainText(/recorded|weigh-in|Ava|Ben/i)
     await expect(details).not.toContainText(/Expand week/)
     await expect(details).toHaveCSS('white-space', 'normal')
     await expect(
       page.getByRole('group', {
-        name: /Weekly average 89 kg.*2 recorded weigh-ins/,
+        name: /Weekly average 89 kg.*31\.08\.2026 – 06\.09\.2026/,
       }),
     ).toBeVisible()
     const expandSummary = page.getByRole('button', {

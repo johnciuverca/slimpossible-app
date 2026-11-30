@@ -385,7 +385,7 @@ for (const width of [320, 390, 430, 1280]) {
       .getByRole('button', { name: 'Close weight editor', exact: true })
       .click()
     const summary = chart.getByRole('button', {
-      name: /Weekly average 89 kg.*2 recorded weigh-ins/,
+      name: /Weekly average 89 kg/,
     })
     await expect(summary).toBeVisible()
     await page.screenshot({
@@ -401,7 +401,7 @@ for (const width of [320, 390, 430, 1280]) {
     await expect(summaryDetails).toContainText(
       /Weekly average \d+(?:\.\d+)? kg/,
     )
-    await expect(summaryDetails).toContainText(/\d+ recorded weigh-ins/)
+    await expect(summaryDetails).not.toContainText(/recorded|weigh-in|Ava|Ben/i)
     await expect(summaryDetails).not.toContainText(/Expand week/)
     await expect(summaryDetails).toHaveCSS('white-space', 'normal')
     const detailsBox = (await summaryDetails.boundingBox())!
@@ -503,7 +503,7 @@ for (const width of [320, 390, 430, 1280]) {
       sharedChallengeIds: ['dashboard-active'],
     })
     const restored = chart.getByRole('button', {
-      name: /Weekly average 89.5 kg.*2 recorded weigh-ins/,
+      name: /Weekly average 89.5 kg/,
     })
     await expect(restored).toBeVisible()
     const estimate = chart.locator(

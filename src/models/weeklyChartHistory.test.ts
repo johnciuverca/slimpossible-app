@@ -63,9 +63,10 @@ it('averages sparse actual records without filling empty weeks and restores orig
   expect(result[0].points).toHaveLength(2)
   expect(result[0].points[0].value).toBe(81)
   expect(result[0].points[0].tooltip).toBe(
-    'Weekly average 81 kg · 29.12.2025 – 04.01.2026 · 2 recorded weigh-ins (29.12.2025–01.01.2026)',
+    'Weekly average 81 kg · 29.12.2025 – 04.01.2026',
   )
-  expect(result[0].points[0].markerLabel).toContain('2 recorded weigh-ins')
+  expect(result[0].points[0].title).toBe(result[0].points[0].tooltip)
+  expect(result[0].points[0].markerLabel).toBe(result[0].points[0].tooltip)
   const expanded = compactWeeklyHistory(input, new Set(['owner:2025-12-29']))
   expect(expanded[0].points).toEqual(input[0].points)
 })

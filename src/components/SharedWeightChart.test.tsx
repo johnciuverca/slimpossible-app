@@ -105,12 +105,12 @@ it('requires explicit actions to expand weekly summaries and edit daily points',
   fireEvent.keyDown(summary, { key: 'Enter' })
   expect(activate).not.toHaveBeenCalled()
   expect(screen.getByRole('tooltip')).toHaveTextContent(
-    /^Weekly average 81 kg · 31\.08\.2026 – 06\.09\.2026 · 2 recorded weigh-ins \(01\.09\.2026–02\.09\.2026\)$/,
+    /^Weekly average 81 kg · 31\.08\.2026 – 06\.09\.2026$/,
   )
   expect(screen.getByRole('tooltip')).not.toHaveTextContent(/Expand week/)
   expect(
     screen.getByRole('group', {
-      name: /Weekly average 81 kg.*2 recorded weigh-ins/,
+      name: /Weekly average 81 kg.*31\.08\.2026 – 06\.09\.2026/,
     }),
   ).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /^Expand week$/ })).toHaveFocus()
