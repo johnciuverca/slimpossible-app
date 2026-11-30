@@ -1249,6 +1249,12 @@ for (const width of [320, 390, 430, 1280, 1920]) {
             {
               member_key: 'opaque-member-a',
               display_name: 'Ava',
+              recorded_date: '2026-09-09',
+              weight_kg: 88,
+            },
+            {
+              member_key: 'opaque-member-a',
+              display_name: 'Ava',
               recorded_date: '2026-09-15',
               weight_kg: 88,
             },
@@ -1257,6 +1263,12 @@ for (const width of [320, 390, 430, 1280, 1920]) {
               display_name: 'Ben',
               recorded_date: '2026-09-08',
               weight_kg: 81,
+            },
+            {
+              member_key: 'opaque-member-b',
+              display_name: 'Ben',
+              recorded_date: '2026-09-09',
+              weight_kg: 82,
             },
             {
               member_key: 'opaque-member-b',
@@ -1414,6 +1426,17 @@ for (const width of [320, 390, 430, 1280, 1920]) {
         markers.map((marker) => marker.getAttribute('cx')),
       )
     expect(new Set(aligned).size).toBe(1)
+    // Sep 15 has only one actual date for Ava, so it remains a daily point.
+    await expect(
+      page.locator(
+        'circle[data-point-kind="recorded"][data-series-id="opaque-member-a"][data-date="2026-09-15"]',
+      ),
+    ).toHaveCount(1)
+    await expect(
+      page.locator(
+        'circle[data-point-kind="weekly-summary"][data-series-id="opaque-member-a"][data-date="2026-09-15"]',
+      ),
+    ).toHaveCount(0)
     console.log('compressed-slot-bounds', width, {
       xs,
       spacing,
