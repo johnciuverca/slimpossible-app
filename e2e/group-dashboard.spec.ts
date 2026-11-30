@@ -1555,6 +1555,9 @@ for (const width of [320, 390, 430, 1280, 1920]) {
     await expect(
       page.locator('path[data-series="weekly-summary-connection"]'),
     ).not.toHaveCount(0)
+    const originalRangeStart = await page
+      .getByRole('slider', { name: 'Visible range start' })
+      .getAttribute('aria-valuenow')
     await page
       .getByRole('slider', { name: 'Visible range start' })
       .press('ArrowRight')
@@ -1563,9 +1566,6 @@ for (const width of [320, 390, 430, 1280, 1920]) {
       'circle[data-point-kind="recorded"][data-series-id="opaque-member-a"][data-date="2026-09-02"]',
     )
     await expect(clippedDailyPoint).toHaveAttribute('data-value', '88')
-    const selectedStart = await page
-      .getByRole('slider', { name: 'Visible range start' })
-      .getAttribute('aria-valuenow')
     await clippedDailyPoint.focus()
     await expect(page.getByRole('tooltip')).toContainText('88 kg')
     await expect(page.getByRole('tooltip')).not.toContainText('Weekly average')
@@ -1576,7 +1576,7 @@ for (const width of [320, 390, 430, 1280, 1920]) {
     await expect(summary).toHaveAttribute('data-value', '89')
     await expect(
       page.getByRole('slider', { name: 'Visible range start' }),
-    ).toHaveAttribute('aria-valuenow', selectedStart!)
+    ).toHaveAttribute('aria-valuenow', originalRangeStart!)
     await page.screenshot({
       path: testInfo.outputPath(`weekly-charts-range-${width}.png`),
       fullPage: true,
