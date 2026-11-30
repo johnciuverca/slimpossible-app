@@ -511,7 +511,7 @@ export function SharedWeightChart({
     ...sourceSeries
       .filter((item) => !hiddenSeriesIds?.has(item.id))
       .map((item) => ({
-        label: item.rangeLabel ?? rangeSummaryLabel,
+        label: item.rangeLabel ?? item.title ?? item.id,
         points: item.points.filter(
           (point) =>
             !point.estimated && !point.weeklySummary && inRange(point.date),
@@ -1681,11 +1681,7 @@ export function SharedWeightChart({
             <div
               id={tooltipId}
               role="tooltip"
-              className={
-                visibleActivePoint.point.weeklySummary
-                  ? 'w-full whitespace-nowrap text-[0.53125rem] leading-[1.2]'
-                  : 'w-full text-[0.53125rem] leading-[1.2]'
-              }
+              className="w-full text-[0.53125rem] leading-[1.2]"
             >
               {visibleActivePoint.point.tooltip ??
                 visibleActivePoint.point.title}

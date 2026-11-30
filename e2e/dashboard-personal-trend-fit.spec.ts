@@ -297,7 +297,7 @@ for (const viewport of viewports) {
     )
     await point.dispatchEvent('pointerdown', { pointerType: 'touch' })
     const dailyTooltip = page.getByRole('tooltip')
-    await expect(dailyTooltip).toHaveText(exactDetail)
+    await expect(dailyTooltip).toHaveText(`Recorded — ${exactDetail}`)
     await expect(dailyTooltip).toHaveCSS('font-size', '8.5px')
     const dailyTooltipBox = (await dailyTooltip.boundingBox())!
     expect(dailyTooltipBox.height).toBeLessThanOrEqual(16)

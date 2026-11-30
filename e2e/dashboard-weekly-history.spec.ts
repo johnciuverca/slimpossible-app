@@ -398,9 +398,15 @@ for (const width of [320, 390, 430, 1280]) {
       /\d{2}\.\d{2}\.\d{4} – \d{2}\.\d{2}\.\d{4}/,
     )
     await expect(summaryDetails).toHaveCSS('font-size', '8.5px')
-    await expect(summaryDetails).not.toContainText(
-      /Weekly average|recorded|Expand week/,
+    await expect(summaryDetails).toContainText(
+      /Weekly average \d+(?:\.\d+)? kg/,
     )
+    await expect(summaryDetails).toContainText(/\d+ recorded weigh-ins/)
+    await expect(summaryDetails).not.toContainText(/Expand week/)
+    await expect(summaryDetails).toHaveCSS('white-space', 'normal')
+    const detailsBox = (await summaryDetails.boundingBox())!
+    expect(detailsBox.x).toBeGreaterThanOrEqual(0)
+    expect(detailsBox.x + detailsBox.width).toBeLessThanOrEqual(width)
     await page.screenshot({
       path: testInfo.outputPath(`dashboard-weekly-details-${width}.png`),
       fullPage: true,
