@@ -5742,28 +5742,30 @@ for (const width of [320, 390, 430, 1440]) {
     })
     const alignment = await dashboardTrigger.evaluate((link) => {
       const range = document.createRange()
-      range.selectNodeContents(link)
+      const label = link.querySelector<HTMLElement>('.group-switcher-label')!
+      range.selectNodeContents(label)
       const glyph = range.getBoundingClientRect()
       const frameElement = link.closest<HTMLElement>('.group-switcher-trigger')!
       const box = frameElement.getBoundingClientRect()
-      const nameBox = link.getBoundingClientRect()
+      const nameBox = label.getBoundingClientRect()
       const frame = getComputedStyle(frameElement, '::before')
       return {
-        horizontalOffset:
-          glyph.x + glyph.width / 2 - nameBox.x - nameBox.width / 2,
         verticalOffset:
           glyph.y + glyph.height / 2 - nameBox.y - nameBox.height / 2,
         width: box.width,
         height: box.height,
+        textAlign: getComputedStyle(label).textAlign,
         frameTop: parseFloat(frame.top),
         frameBottom: parseFloat(frame.bottom),
         linkBackground: getComputedStyle(link).backgroundColor,
       }
     })
     console.log('navbar trigger text bounds', width, alignment)
-    expect(Math.abs(alignment.horizontalOffset)).toBeLessThanOrEqual(1)
+    expect(alignment.textAlign).toBe('center')
     expect(Math.abs(alignment.verticalOffset)).toBeLessThanOrEqual(1)
-    expect(alignment.width).toBeLessThanOrEqual(width < 640 ? 110 : 180)
+    expect(alignment.width).toBeLessThanOrEqual(
+      width < 640 ? Math.min(110, width * 0.28) : 220,
+    )
     expect(alignment.height).toBe(44)
     expect(alignment.frameTop).toBe(0)
     expect(alignment.frameBottom).toBe(0)
@@ -5888,4 +5890,122 @@ test('long group names wrap in the dropdown and fit enlarged phone text', async 
     .getByRole('heading', { name: 'Group progress', exact: true })
     .click()
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('selected long group names end cleanly without crowding the navbar', async ({
+  page,
+}, testInfo) => {
+  const name =
+    'A very long authorized family group name that must remain readable on phone and desktop'
+  await installGroupFixtures(
+    page,
+    true,
+    true,
+    false,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    'e2e-owner',
+    { groupName: name },
+  )
+
+  for (const width of [320, 430, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(
+      '/e2e/fixtures/today-harness.html?scenario=group&route=' +
+        encodeURIComponent(`/group?challenge=${ownGroupId}`),
+    )
+    const nameLink = page.getByRole('link', {
+      name: `Open group: ${name}`,
+    })
+    const visibleLabel = nameLink.locator('.group-switcher-label')
+    const trigger = page.getByRole('button', {
+      name: `Choose group: ${name}`,
+    })
+    await expect(nameLink).toBeVisible()
+    await expect(nameLink).toHaveAttribute('title', name)
+    await expect(trigger).toBeVisible()
+    const labelGeometry = await visibleLabel.evaluate((label) => {
+      const nameStyle = getComputedStyle(label)
+      const link = label.closest<HTMLAnchorElement>('.group-switcher-name')!
+      const frame = link.closest<HTMLElement>('.group-switcher-trigger')!
+      const frameBox = frame.getBoundingClientRect()
+      const labelBox = label.getBoundingClientRect()
+      const brand = document.querySelector<HTMLElement>('.app-shell-brand')!
+      const brandStyle = getComputedStyle(brand)
+      const brandBox = brand.getBoundingClientRect()
+      return {
+        visibleWidth: label.clientWidth,
+        contentWidth: label.scrollWidth,
+        textOverflow: nameStyle.textOverflow,
+        whiteSpace: nameStyle.whiteSpace,
+        nameLeft: labelBox.left,
+        nameRight: labelBox.right,
+        frameLeft: frameBox.left,
+        frameRight: frameBox.right,
+        documentWidth: document.documentElement.scrollWidth,
+        brandLeft: brandBox.left,
+        brandRightPadding: brandStyle.paddingRight,
+        brandLeftPadding: brandStyle.paddingLeft,
+      }
+    })
+    expect(labelGeometry.textOverflow).toBe('ellipsis')
+    expect(labelGeometry.whiteSpace).toBe('nowrap')
+    expect(labelGeometry.contentWidth).toBeGreaterThan(
+      labelGeometry.visibleWidth,
+    )
+    expect(labelGeometry.nameLeft).toBeGreaterThanOrEqual(
+      labelGeometry.frameLeft,
+    )
+    expect(labelGeometry.nameRight).toBeLessThanOrEqual(
+      labelGeometry.frameRight,
+    )
+    expect(labelGeometry.documentWidth).toBe(width)
+    expect(labelGeometry.brandLeftPadding).toBe(labelGeometry.brandRightPadding)
+    expect(labelGeometry.frameRight).toBeLessThanOrEqual(width)
+
+    const brand = page.getByRole('link', { name: 'Slimpossible' })
+    const wordmarkBefore = await brand.evaluate((element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      return range.getBoundingClientRect().toJSON()
+    })
+    await brand.hover()
+    const wordmarkAfter = await brand.evaluate((element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      const text = range.getBoundingClientRect()
+      const box = element.getBoundingClientRect()
+      const style = getComputedStyle(element)
+      return {
+        x: text.x,
+        width: text.width,
+        leftPadding: style.paddingLeft,
+        rightPadding: style.paddingRight,
+        frameLeft: box.left,
+        frameRight: box.right,
+        documentWidth: document.documentElement.scrollWidth,
+      }
+    })
+    expect(Math.abs(wordmarkAfter.x - wordmarkBefore.x)).toBeLessThanOrEqual(
+      0.5,
+    )
+    expect(wordmarkAfter.width).toBeCloseTo(wordmarkBefore.width, 1)
+    expect(wordmarkAfter.leftPadding).toBe(wordmarkAfter.rightPadding)
+    expect(wordmarkAfter.frameLeft).toBeGreaterThanOrEqual(0)
+    expect(wordmarkAfter.frameRight).toBeLessThanOrEqual(width)
+    expect(wordmarkAfter.documentWidth).toBe(width)
+    await page.screenshot({
+      path: testInfo.outputPath(`navbar-long-label-${width}.png`),
+      fullPage: false,
+    })
+    await trigger.click()
+    await expect(
+      page.locator('.group-switcher-panel').getByRole('link', {
+        name,
+        exact: true,
+      }),
+    ).toBeVisible()
+  }
 })

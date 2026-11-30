@@ -1622,7 +1622,7 @@ body {
     height: 30px;
   }
 }
-@media (max-width: 380px) {
+@media (max-width: 420px) {
   .signed-in-shell .app-shell-header-inner {
     flex-wrap: wrap;
   }
@@ -2234,8 +2234,8 @@ body {
   align-self: center;
   min-height: 44px;
   height: 44px;
-  width: 180px;
-  max-width: 28vw;
+  width: clamp(110px, 16vw, 220px);
+  max-width: min(32vw, 220px);
   padding: 0 4px;
   border: 0;
   color: var(--color-ink);
@@ -2266,12 +2266,19 @@ body {
   min-width: 0;
   flex: 1;
   text-align: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: 100%;
   padding: 0 2px;
   border-radius: 6px;
   margin: 0 0 0 3px;
+}
+.group-switcher-label {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .group-switcher-name[aria-current='page'] {
   color: var(--color-forest-800);
@@ -2362,7 +2369,7 @@ body {
 @media (max-width: 640px) {
   .group-switcher-trigger {
     width: 110px;
-    max-width: 28vw;
+    max-width: min(28vw, 110px);
     font-size: 12px;
     padding-inline: 2px;
   }
@@ -2383,13 +2390,15 @@ body {
   }
 }
 .signed-in-shell .app-shell-brand {
-  padding-inline: 0;
-  margin-left: clamp(16px, 9.3vw, 124px);
+  box-sizing: border-box;
+  padding-inline: 8px;
+  margin-left: calc(clamp(16px, 9.3vw, 124px) - 8px);
   font-size: 1.35rem;
 }
 @media (max-width: 639px) {
   .signed-in-shell .app-shell-brand {
-    margin-left: clamp(12px, 4vw, 16px);
+    padding-inline: 4px;
+    margin-left: clamp(8px, calc(4vw - 4px), 12px);
     font-size: 17.28px;
   }
   .dashboard-personal-chart-card .group-overview-chart-controls {
