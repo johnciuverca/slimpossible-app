@@ -32,6 +32,7 @@ export function compactWeeklyHistory(
             monday(day(point.date)) === start && day(point.date) < cutoff,
         )
       const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date))
+      if (new Set(sorted.map((point) => point.date)).size < 2) return entries
       const value =
         entries.reduce((sum, point) => sum + point.value, 0) / entries.length
       const coveredEnd = Math.min(start + 6, cutoff - 1)

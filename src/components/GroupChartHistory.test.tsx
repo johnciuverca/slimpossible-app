@@ -38,6 +38,47 @@ const legendName = (item: Element) => {
   return copy.textContent?.trim()
 }
 describe('Group chart history', () => {
+  it('keeps a clipped one-date week daily in the Group chart', async () => {
+    const entries: GroupChartEntry[] = [
+      { memberKey: 'a', displayName: 'Ava', date: '2026-11-16', weightKg: 92 },
+      { memberKey: 'a', displayName: 'Ava', date: '2026-11-20', weightKg: 91 },
+      { memberKey: 'a', displayName: 'Ava', date: '2026-11-23', weightKg: 90 },
+      { memberKey: 'a', displayName: 'Ava', date: '2026-11-30', weightKg: 89 },
+    ]
+    render(
+      <GroupChartHistory
+        challengeId="group"
+        viewerId="viewer"
+        persistence={persistence(
+          vi.fn().mockResolvedValue({ state: 'success', data: entries }),
+        )}
+        refreshVersion={0}
+      />,
+    )
+    const chart = await screen.findByRole('img', {
+      name: 'Weight (kg) — shared group history',
+    })
+    expect(
+      chart.querySelectorAll('circle[data-point-kind="weekly-summary"]'),
+    ).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show last 2 weeks' }))
+
+    expect(
+      chart.querySelectorAll('circle[data-point-kind="weekly-summary"]'),
+    ).toHaveLength(0)
+    for (const date of ['2026-11-20', '2026-11-23']) {
+      const point = chart.querySelector(
+        `circle[data-point-kind="recorded"][data-date="${date}"]`,
+      )
+      expect(point).toBeInTheDocument()
+      expect(
+        point?.parentElement?.querySelector('[data-visual-marker]'),
+      ).toHaveAttribute('data-visual-marker', 'daily')
+    }
+    expect(screen.queryByRole('button', { name: /^Expand week$/ })).toBeNull()
+  })
+
   it('shows a muted estimate row between explicitly shared actual records', async () => {
     render(
       <GroupChartHistory
@@ -280,6 +321,12 @@ describe('Group chart history', () => {
       {
         memberKey: 'member-a',
         displayName: 'Ava',
+        date: '2026-08-02',
+        weightKg: 90.5,
+      },
+      {
+        memberKey: 'member-a',
+        displayName: 'Ava',
         date: '2026-09-01',
         weightKg: 90,
       },
@@ -294,6 +341,12 @@ describe('Group chart history', () => {
         displayName: 'Nora',
         date: '2026-08-01',
         weightKg: 71,
+      },
+      {
+        memberKey: 'member-b',
+        displayName: 'Nora',
+        date: '2026-08-02',
+        weightKg: 70.5,
       },
       {
         memberKey: 'member-b',
@@ -377,7 +430,10 @@ describe('Group chart history', () => {
     expect(avaToggle).toHaveAttribute('aria-pressed', 'false')
     fireEvent.click(avaToggle)
     expect(avaToggle).toHaveAttribute('aria-pressed', 'true')
-    const weeklySummary = chart.querySelector(
+    const currentChart = screen.getByRole('img', {
+      name: 'Weight (kg) — shared group history',
+    })
+    const weeklySummary = currentChart.querySelector(
       'circle[data-point-kind="weekly-summary"][data-chart-point]',
     )!
     fireEvent.click(weeklySummary)

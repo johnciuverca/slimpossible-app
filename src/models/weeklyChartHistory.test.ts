@@ -16,7 +16,7 @@ const series = (
   })),
 })
 
-it('uses a common inclusive seven-day cutoff and excludes estimated weights', () => {
+it('keeps one-date buckets as actual points and excludes estimated weights', () => {
   const input = [
     series([
       ['2026-11-01', 80],
@@ -28,13 +28,26 @@ it('uses a common inclusive seven-day cutoff and excludes estimated weights', ()
   ]
   const result = compactWeeklyHistory(input, new Set())
   expect(result[0].points.map((point) => point.value)).toEqual([80, 82, 84])
-  expect(result[0].points[1].weeklySummary).toBe('owner:2026-11-02')
-  expect(result[0].points[2].weeklySummary).toBeUndefined()
-  expect(result[0].points[1].tooltip).toBe(
-    'Weekly average 82 kg · 02.11.2026 – 03.11.2026 · 1 recorded weigh-in (02.11.2026–02.11.2026)',
-  )
-  expect(result[0].points[1].markerLabel).toContain('Weekly average 82 kg')
+  expect(result[0].points.map((point) => point.weeklySummary)).toEqual([
+    undefined,
+    undefined,
+    undefined,
+  ])
+  expect(result[0].points[1].title).toBe('2026-11-02')
   expect(input[0].points).toHaveLength(4)
+})
+
+it('does not turn a singleton older date into an expandable weekly average', () => {
+  const input = [
+    series([
+      ['2026-11-23', 90],
+      ['2026-11-30', 89],
+    ]),
+  ]
+
+  const result = compactWeeklyHistory(input, new Set())
+  expect(result[0].points).toEqual(input[0].points)
+  expect(result[0].points[0]).not.toHaveProperty('weeklySummary')
 })
 
 it('averages sparse actual records without filling empty weeks and restores original points', () => {
@@ -57,10 +70,12 @@ it('averages sparse actual records without filling empty weeks and restores orig
   expect(expanded[0].points).toEqual(input[0].points)
 })
 
-it('uses UTC calendar math across DST and never produces an estimated-only summary', () => {
+it('keeps singleton weeks daily across DST and never summarizes estimates', () => {
   const input = [
     series([
+      ['2026-03-20', 81],
       ['2026-03-22', 80],
+      ['2026-03-23', 83],
       ['2026-03-29', 82],
       ['2026-03-30', 100, true],
       ['2026-04-20', 78],

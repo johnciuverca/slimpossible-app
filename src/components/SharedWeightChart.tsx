@@ -480,6 +480,26 @@ export function SharedWeightChart({
       if (point.weeklySummary && point.weeklyStart && point.weeklyEnd) {
         if (day(point.weeklyEnd) < startDay || day(point.weeklyStart) > endDay)
           return []
+        const sourceActuals =
+          sourceSeries
+            .find((source) => source.id === item.id)
+            ?.points.filter(
+              (sourcePoint) =>
+                !sourcePoint.estimated &&
+                !sourcePoint.weeklySummary &&
+                sourcePoint.date >= point.weeklyStart! &&
+                sourcePoint.date <= point.weeklyEnd! &&
+                inRange(sourcePoint.date),
+            ) ?? []
+        const visibleActualDates = new Set(
+          sourceActuals.map((sourcePoint) => sourcePoint.date),
+        )
+        if (visibleActualDates.size === 1) {
+          const onlyDate = visibleActualDates.values().next().value
+          return sourceActuals.filter(
+            (sourcePoint) => sourcePoint.date === onlyDate,
+          )
+        }
         return [
           {
             ...point,
