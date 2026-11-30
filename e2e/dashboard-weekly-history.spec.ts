@@ -552,8 +552,16 @@ for (const width of [320, 390, 430, 1280]) {
     await expect(chart).toHaveAccessibleName(/6 saved weigh-ins/)
     const start = page.getByRole('slider', { name: 'Visible range start' })
     await start.press('ArrowRight')
-    await expect(restored).toHaveAttribute('data-value', '89.5')
-    await expect(restored).toHaveAttribute('data-date', dates[1])
+    await expect(
+      chart.locator('[data-point-kind="weekly-summary"]'),
+    ).toHaveCount(0)
+    const clippedSourcePoint = chart.locator(
+      `circle[data-point-kind="recorded"][data-date="${dates[1]}"]`,
+    )
+    await expect(clippedSourcePoint).toHaveAttribute('data-value', '88')
+    await expect(
+      clippedSourcePoint.locator('xpath=..').locator('[data-visual-marker]'),
+    ).toHaveAttribute('data-visual-marker', 'daily')
     await page.screenshot({
       path: testInfo.outputPath(`dashboard-weekly-range-${width}.png`),
       fullPage: true,
