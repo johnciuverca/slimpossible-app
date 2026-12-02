@@ -919,8 +919,7 @@ export function GroupChartHistory({
                                             title={`${formatWeight(point.weightKg)} kg`}
                                             className="whitespace-nowrap text-sm font-semibold text-slate-800 md:text-2xl"
                                           >
-                                            {formatWeight(point.weightKg)}
-                                            {view === 'records' ? '' : ' kg'}
+                                            {formatWeight(point.weightKg)} kg
                                           </span>
                                         </div>
                                         {point.memberKey === ownMemberKey &&
@@ -985,46 +984,46 @@ export function GroupChartHistory({
                                             'ready' &&
                                           personalWorkspace.contexts.state ===
                                             'ready' ? (
-                                            <button
-                                              type="button"
-                                              aria-label={`Edit weight ${point.date} for ${series[index].label}`}
-                                              className="group-record-edit relative flex min-h-5 w-full min-w-0 flex-col items-center justify-center px-0.25 py-0.25 text-center focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-700 pointer-coarse:min-h-11"
-                                              onClick={() =>
-                                                setChartAction({
-                                                  context,
-                                                  date: point.date,
-                                                  value: point.weightKg,
-                                                  estimated: false,
-                                                })
-                                              }
-                                            >
+                                            <div className="group-records-edit-cell relative flex min-h-5 w-full min-w-0 flex-col items-center justify-center px-0.25 py-0.25 text-center">
                                               <span
                                                 data-record-value
                                                 title={`${point.weightKg} kg`}
-                                                className={`inline-flex max-w-full items-baseline justify-center gap-0.25 whitespace-nowrap text-[11px] font-bold tabular-nums md:text-xs ${sharedChangeColor(point.previousSharedChangeKg, true)}`}
+                                                className={`relative z-10 inline-flex max-w-full items-baseline justify-center gap-0.25 whitespace-nowrap text-[11px] font-bold tabular-nums md:text-xs ${sharedChangeColor(point.previousSharedChangeKg, true)}`}
                                               >
-                                                {formatWeight(point.weightKg)}
+                                                {formatWeight(point.weightKg)}{' '}
+                                                kg
                                               </span>
-                                              <span
-                                                aria-hidden="true"
-                                                className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-forest-700"
+                                              <button
+                                                type="button"
+                                                aria-label={`Edit weight ${point.date} for ${series[index].label}`}
+                                                title="Edit this weight"
+                                                className="group-record-edit-button absolute right-0 top-1/2 z-0 flex -translate-y-1/2 items-center justify-end pr-1 text-forest-700 focus-visible:z-20 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-700"
+                                                onClick={() =>
+                                                  setChartAction({
+                                                    context,
+                                                    date: point.date,
+                                                    value: point.weightKg,
+                                                    estimated: false,
+                                                  })
+                                                }
                                               >
                                                 <svg
-                                                  width="10"
-                                                  height="10"
+                                                  width="16"
+                                                  height="16"
                                                   viewBox="0 0 24 24"
                                                   fill="none"
                                                   stroke="currentColor"
-                                                  strokeWidth="2"
+                                                  strokeWidth="1.8"
+                                                  aria-hidden="true"
                                                   focusable="false"
                                                 >
                                                   <path d="m16 3 5 5-12 12-6 1 1-6Z" />
                                                   <path d="m14 5 5 5" />
                                                 </svg>
-                                              </span>
+                                              </button>
                                               <span
                                                 data-record-comparison
-                                                className={`text-[10px] font-semibold leading-tight md:text-[11px] ${point.previousSharedChangeKg === null ? 'text-ink-muted' : sharedChangeColor(point.previousSharedChangeKg, true)}`}
+                                                className={`relative z-10 text-[10px] font-semibold leading-tight md:text-[11px] ${point.previousSharedChangeKg === null ? 'text-ink-muted' : sharedChangeColor(point.previousSharedChangeKg, true)}`}
                                               >
                                                 {point.previousSharedChangeKg ===
                                                 null
@@ -1033,15 +1032,16 @@ export function GroupChartHistory({
                                                       point.previousSharedChangeKg,
                                                     )}
                                               </span>
-                                            </button>
+                                            </div>
                                           ) : view === 'records' ? (
-                                            <div className="flex min-h-5 w-full min-w-0 flex-col items-center justify-center px-0.25 py-0.25 text-center">
+                                            <div className="group-records-edit-cell relative flex min-h-5 w-full min-w-0 flex-col items-center justify-center px-0.25 py-0.25 text-center">
                                               <span
                                                 data-record-value
                                                 title={`${point.weightKg} kg`}
                                                 className={`whitespace-nowrap text-[11px] font-bold tabular-nums md:text-xs ${sharedChangeColor(point.previousSharedChangeKg, true)}`}
                                               >
-                                                {formatWeight(point.weightKg)}
+                                                {formatWeight(point.weightKg)}{' '}
+                                                kg
                                               </span>
                                               <span
                                                 data-record-comparison

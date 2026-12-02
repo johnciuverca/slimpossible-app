@@ -800,6 +800,18 @@ body {
   font-weight: 700;
   font-size: 11px;
 }
+.group-records-edit-button {
+  width: 32px;
+  height: 32px;
+}
+.group-records-edit-cell {
+  isolation: isolate;
+}
+.group-records-edit-cell > [data-record-value],
+.group-records-edit-cell > [data-record-comparison] {
+  position: relative;
+  z-index: 10;
+}
 .group-history-table.group-records-table thead th:first-child {
   font-size: 12px;
   font-weight: 700;
@@ -872,9 +884,15 @@ body {
   }
 }
 @media (max-width: 600px) {
-  .group-history-table.group-records-table .group-record-edit,
   .group-history-table.group-records-table .group-records-member {
     min-height: 44px;
+  }
+  .group-history-table.group-records-table .group-records-edit-cell {
+    min-height: 44px;
+  }
+  .group-history-table.group-records-table .group-record-edit-button {
+    width: 44px;
+    height: 44px;
   }
 }
 .record-weight-box[data-center-value] {

@@ -2565,7 +2565,7 @@ for (const viewport of [
     await expect(matrix.getByRole('button', { name: /^Delete\b/ })).toHaveCount(
       0,
     )
-    await expect(matrix.getByText('88.5', { exact: true })).toHaveCount(2)
+    await expect(matrix.getByText('88.5 kg', { exact: true })).toHaveCount(2)
     await expect(matrix.locator('[data-weight-marker]')).toHaveCount(0)
     const ownReadonly = matrix
       .locator('[data-record-value][title="70 kg"]')
@@ -2580,19 +2580,29 @@ for (const viewport of [
       cardBox.x + cardBox.width / 2,
       1,
     )
-    expect(cardBox.height).toBeGreaterThanOrEqual(
-      viewport.width <= 600 ? 44 : 32,
-    )
     await expect(edit.locator('svg')).toBeVisible()
     const pencilBox = (await edit.locator('svg').boundingBox())!
     const editButtonBox = (await edit.boundingBox())!
-    expect(pencilBox.width).toBe(10)
-    expect(pencilBox.height).toBe(10)
+    expect(editButtonBox.width).toBeGreaterThanOrEqual(
+      viewport.width <= 600 ? 44 : 32,
+    )
+    expect(editButtonBox.height).toBeGreaterThanOrEqual(
+      viewport.width <= 600 ? 44 : 32,
+    )
+    expect(pencilBox.width).toBe(16)
+    expect(pencilBox.height).toBe(16)
     expect(
       Math.abs(
         pencilBox.y +
           pencilBox.height / 2 -
           (editButtonBox.y + editButtonBox.height / 2),
+      ),
+    ).toBeLessThan(1)
+    expect(
+      Math.abs(
+        editButtonBox.y +
+          editButtonBox.height / 2 -
+          (cardBox.y + cardBox.height / 2),
       ),
     ).toBeLessThan(1)
     await edit.focus()
@@ -2608,10 +2618,17 @@ for (const viewport of [
     await expect(
       matrix.getByRole('button', { name: /^Edit weight\b/ }),
     ).toHaveCount(0)
-    await expect(matrix.getByText('88.5', { exact: true })).toBeVisible()
+    await expect(matrix.getByText('88.5 kg', { exact: true })).toBeVisible()
     await page.keyboard.press('Home')
     await expect(edit).toBeVisible()
-    await edit.click()
+    const ownSavedValue = matrix
+      .locator('[data-record-value][title="88.5 kg"]')
+      .first()
+    await ownSavedValue.click()
+    await expect(
+      page.getByRole('dialog', { name: 'Edit weight', exact: true }),
+    ).toHaveCount(0)
+    await edit.locator('svg').click()
     const editor = page.getByRole('dialog', {
       name: 'Edit weight',
       exact: true,
@@ -2636,11 +2653,11 @@ for (const viewport of [
     await expect(editor.getByRole('button', { name: 'Delete' })).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(edit).toBeFocused()
-    await edit.click()
+    await edit.locator('svg').click()
     await editor.getByLabel('Weight in kg').fill('87')
     await editor.getByRole('button', { name: 'Update weight' }).click()
-    await expect(matrix.getByText('87', { exact: true })).toBeVisible()
-    await expect(matrix.getByText('88.5', { exact: true })).toHaveCount(2)
+    await expect(matrix.getByText('87 kg', { exact: true })).toBeVisible()
+    await expect(matrix.getByText('88.5 kg', { exact: true })).toHaveCount(2)
     await expect(matrix.locator('[data-weight-marker]')).toHaveCount(0)
     await expect(
       matrix.locator('[data-record-estimate] [title="88.5 kg"]'),
@@ -2659,18 +2676,20 @@ for (const viewport of [
       url.includes('get_group_chart_history'),
     ).length
     await (await groupLink(page, 'Group · Second authorized group')).click()
-    await expect(matrix.getByText('87', { exact: true })).toBeVisible()
+    await expect(matrix.getByText('87 kg', { exact: true })).toBeVisible()
     await expect(
       matrix.getByRole('button', { name: /^Edit weight\b/ }),
     ).toHaveCount(2)
     await matrix
       .getByRole('button', { name: /^Edit weight 2026-09-22 for Jo/ })
+      .locator('svg')
       .click()
     await expect(editor.getByLabel('Weight in kg')).toHaveValue('87')
     await page.keyboard.press('Escape')
     await (await groupLink(page, 'Group · E2E authorized group')).click()
     await matrix
       .getByRole('button', { name: `Edit weight 2026-09-22 for ${ownName}` })
+      .locator('svg')
       .click()
     await editor.getByRole('button', { name: 'Delete' }).click()
     const deletion = page.getByRole('dialog', { name: 'Delete weight?' })
@@ -2678,7 +2697,7 @@ for (const viewport of [
     await expect(deletion).toContainText('ALL shared groups')
     await deletion.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(editor.getByRole('button', { name: 'Delete' })).toBeFocused()
-    await expect(matrix.getByText('87', { exact: true })).toBeVisible()
+    await expect(matrix.getByText('87 kg', { exact: true })).toBeVisible()
     await editor.getByRole('button', { name: 'Delete' }).click()
     await deletion
       .getByRole('button', { name: 'Delete weight', exact: true })
@@ -2686,8 +2705,8 @@ for (const viewport of [
     await expect(
       matrix.getByRole('button', { name: /^Edit weight\b/ }),
     ).toHaveCount(1)
-    await expect(matrix.getByText('87', { exact: true })).toHaveCount(0)
-    await expect(matrix.getByText('88.5', { exact: true })).toBeVisible()
+    await expect(matrix.getByText('87 kg', { exact: true })).toHaveCount(0)
+    await expect(matrix.getByText('88.5 kg', { exact: true })).toBeVisible()
     await expect(
       page.getByRole('button', { name: 'Record weight', exact: true }),
     ).toBeFocused()
@@ -2707,8 +2726,8 @@ for (const viewport of [
     await expect(
       matrix.getByRole('button', { name: /^(Edit weight|Delete)\b/ }),
     ).toHaveCount(0)
-    await expect(matrix.getByText('87', { exact: true })).toHaveCount(0)
-    await expect(matrix.getByText('88.5', { exact: true })).toBeVisible()
+    await expect(matrix.getByText('87 kg', { exact: true })).toHaveCount(0)
+    await expect(matrix.getByText('88.5 kg', { exact: true })).toBeVisible()
   })
   test(`spreadsheet member tabs and sticky navigation stay usable on ${viewport.label}`, async ({
     page,
@@ -5418,7 +5437,7 @@ for (const viewport of [
           'tbody td[data-record-cell]',
         )!
         const firstEdit = element.querySelector<HTMLElement>(
-          'tbody .group-record-edit',
+          'tbody .group-record-edit-button',
         )
         const pencil = firstEdit?.querySelector<SVGElement>('svg') ?? null
         const bounds = (node: Element) => {
@@ -5465,8 +5484,8 @@ for (const viewport of [
         Math.max(...densityMetrics.dateValueCenterOffsets),
       ).toBeLessThanOrEqual(2)
       if (densityMetrics.pencil) {
-        expect(densityMetrics.pencil.width).toBe(10)
-        expect(densityMetrics.pencil.height).toBe(10)
+        expect(densityMetrics.pencil.width).toBe(16)
+        expect(densityMetrics.pencil.height).toBe(16)
       }
       if (memberCount === 1 || memberCount === 4) {
         await page.screenshot({
