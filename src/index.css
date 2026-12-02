@@ -750,17 +750,17 @@ body {
 }
 .group-records-heading {
   color: #f1f6fa;
-  font-size: clamp(2.5rem, 4.5vw, 3.75rem);
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
   font-weight: 750;
   letter-spacing: -0.025em;
   line-height: 1.1;
-  padding-left: 16px;
+  padding-left: 10px;
 }
 .group-records-unit {
-  margin-top: 0.45rem;
-  padding-left: 16px;
+  margin-top: 0.25rem;
+  padding-left: 10px;
   color: #a7b6c8;
-  font-size: clamp(1.5rem, 2.5vw, 2.25rem);
+  font-size: clamp(1.125rem, 1.5vw, 1.25rem);
   line-height: 1.15;
 }
 .group-records-scroll {
@@ -783,32 +783,32 @@ body {
   color: #f1f6fa;
 }
 .group-records-member {
-  font-size: 14px;
+  font-size: 12px;
   line-height: 1.15;
 }
 .group-records-date {
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
 }
 .group-records-date time > span:last-child {
   color: #a7b6c8;
   font-weight: 500;
-  font-size: 12px;
+  font-size: 11px;
 }
 .group-records-cell [data-record-value] {
   color: #f1f6fa;
-  font-size: 14px;
+  font-size: 12px;
 }
 .group-records-cell [data-record-comparison] {
   font-weight: 700;
-  font-size: 14px;
+  font-size: 12px;
 }
 .group-history-table.group-records-table thead th:first-child {
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
 }
 .group-history-table.group-records-table .group-records-estimate {
-  min-height: 3.5rem;
+  min-height: 2rem;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -824,7 +824,7 @@ body {
   [data-record-estimate-value]
   > span:first-child {
   color: #a7b6c8;
-  font-size: 12px;
+  font-size: 10px;
 }
 .group-history-table.group-records-table
   .group-records-estimate
@@ -832,38 +832,44 @@ body {
   > span:last-child {
   color: #d7e0eb;
   font-style: italic;
-  font-size: 14px;
+  font-size: 12px;
 }
 @media (min-width: 768px) {
   .group-records-member {
-    font-size: 32px;
+    font-size: 19px;
   }
   .group-records-date {
-    font-size: 32px;
+    font-size: 19px;
   }
   .group-history-table.group-records-table thead th:first-child {
-    font-size: 32px;
+    font-size: 19px;
   }
   .group-records-date time > span:last-child {
-    font-size: 24px;
+    font-size: 15px;
   }
   .group-records-cell [data-record-value] {
-    font-size: 38px;
+    font-size: 23px;
   }
   .group-records-cell [data-record-comparison] {
-    font-size: 32px;
+    font-size: 19px;
   }
   .group-history-table.group-records-table
     .group-records-estimate
     [data-record-estimate-value]
     > span:first-child {
-    font-size: 26px;
+    font-size: 16px;
   }
   .group-history-table.group-records-table
     .group-records-estimate
     [data-record-estimate-value]
     > span:last-child {
-    font-size: 32px;
+    font-size: 19px;
+  }
+}
+@media (max-width: 600px) {
+  .group-history-table.group-records-table .group-record-edit,
+  .group-history-table.group-records-table .group-records-member {
+    min-height: 44px;
   }
 }
 .record-weight-box[data-center-value] {

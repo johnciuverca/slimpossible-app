@@ -2580,7 +2580,9 @@ for (const viewport of [
       cardBox.x + cardBox.width / 2,
       1,
     )
-    expect(cardBox.height).toBeGreaterThanOrEqual(44)
+    expect(cardBox.height).toBeGreaterThanOrEqual(
+      viewport.width <= 600 ? 44 : 32,
+    )
     await expect(edit.locator('svg')).toBeVisible()
     await edit.focus()
     await expect(
@@ -5353,7 +5355,7 @@ for (const viewport of [
           buttons.map((button) => getComputedStyle(button).fontSize),
         )
       expect(new Set(headerFontSizes)).toEqual(
-        new Set([viewport.width <= 600 ? '14px' : '32px']),
+        new Set([viewport.width <= 600 ? '12px' : '19px']),
       )
       const valueFontSizes = await table
         .locator('tbody td [data-record-value]')
@@ -5372,6 +5374,56 @@ for (const viewport of [
       expect(
         comparisonFontSizes.every((size) => Number.parseFloat(size) >= 10),
       ).toBe(true)
+      const densityMetrics = await table.evaluate((element) => {
+        const heading = document.querySelector<HTMLElement>(
+          '.group-records-heading',
+        )!
+        const firstHeaderAvatar = element.querySelector<HTMLElement>(
+          'thead th [data-avatar-preset]',
+        )!
+        const firstRow = element.querySelector<HTMLElement>('tbody tr')!
+        const firstCell = element.querySelector<HTMLElement>(
+          'tbody td[data-record-cell]',
+        )!
+        const firstEdit = element.querySelector<HTMLElement>(
+          'tbody .group-record-edit',
+        )
+        const pencil = firstEdit?.querySelector<SVGElement>('svg') ?? null
+        const bounds = (node: Element) => {
+          const rect = node.getBoundingClientRect()
+          return {
+            width: rect.width,
+            height: rect.height,
+            fontSize: getComputedStyle(node).fontSize,
+          }
+        }
+        return {
+          heading: bounds(heading),
+          avatar: bounds(firstHeaderAvatar),
+          row: bounds(firstRow),
+          editTarget: firstEdit ? bounds(firstEdit) : bounds(firstCell),
+          pencil: pencil ? bounds(pencil) : null,
+          dateFontSize: getComputedStyle(element.querySelector('tbody th')!)
+            .fontSize,
+          valueFontSize: getComputedStyle(
+            element.querySelector('tbody [data-record-value]')!,
+          ).fontSize,
+          comparisonFontSize: getComputedStyle(
+            element.querySelector('tbody [data-record-comparison]')!,
+          ).fontSize,
+        }
+      })
+      await test.info().attach('group-records-density-geometry.json', {
+        body: JSON.stringify(densityMetrics, null, 2),
+        contentType: 'application/json',
+      })
+      expect(densityMetrics.editTarget.height).toBeGreaterThanOrEqual(
+        viewport.width <= 600 ? 44 : 32,
+      )
+      if (densityMetrics.pencil) {
+        expect(densityMetrics.pencil.width).toBeLessThanOrEqual(9)
+        expect(densityMetrics.pencil.height).toBeLessThanOrEqual(9)
+      }
       if (memberCount === 1 || memberCount === 4) {
         await page.screenshot({
           path: test

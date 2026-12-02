@@ -108,7 +108,7 @@ describe('Group chart history', () => {
       name: 'Shared group weight history',
     })
     const actualWeight = table.querySelector('[title="88.5 kg"]')
-    expect(actualWeight).toHaveClass('font-bold', 'text-base', 'md:text-[2rem]')
+    expect(actualWeight).toHaveClass('font-bold', 'text-sm', 'md:text-2xl')
     expect(actualWeight).toHaveAttribute('data-record-value', 'true')
     expect(actualWeight?.parentElement).toHaveClass('flex-col')
     expect(within(table).getAllByRole('row')).toHaveLength(4)
