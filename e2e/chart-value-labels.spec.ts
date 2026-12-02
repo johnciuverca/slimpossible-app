@@ -8,7 +8,11 @@ for (const width of [1280, 390]) {
     await page.addInitScript(() => {
       const today = new Date()
       const currentMonday = new Date(
-        Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()),
+        Date.UTC(
+          today.getUTCFullYear(),
+          today.getUTCMonth(),
+          today.getUTCDate(),
+        ),
       )
       currentMonday.setUTCDate(
         currentMonday.getUTCDate() - ((currentMonday.getUTCDay() + 6) % 7),
