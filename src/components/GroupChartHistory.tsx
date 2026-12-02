@@ -32,6 +32,8 @@ const signed = (value: number) =>
   value === 0 || Object.is(value, -0)
     ? '0 kg'
     : `${value > 0 ? '+' : ''}${value} kg`
+const signedRecordChange = (value: number) =>
+  value === 0 || Object.is(value, -0) ? '0' : `${value > 0 ? '+' : ''}${value}`
 const sharedChangeColor = (changeKg: number | null, records = false) =>
   changeKg === null || changeKg === 0 || Object.is(changeKg, -0)
     ? 'text-ink'
@@ -361,12 +363,16 @@ export function GroupChartHistory({
         >
           <section
             aria-labelledby={`${id}-history-heading`}
-            className={`min-w-0 rounded-2xl border border-stone-200 bg-white ${compactOverview ? 'p-3 sm:px-5 sm:pt-3 sm:pb-5' : 'p-5 sm:p-7'}`}
+            className={`${view === 'records' ? 'group-records-panel' : 'min-w-0 rounded-2xl border border-stone-200 bg-white'} ${compactOverview ? 'p-3 sm:px-5 sm:pt-3 sm:pb-5' : view === 'records' ? '' : 'p-5 sm:p-7'}`}
           >
             <h2
               id={`${id}-history-heading`}
               className={
-                compactOverview ? 'sr-only' : 'text-xl font-bold text-slate-900'
+                compactOverview
+                  ? 'sr-only'
+                  : view === 'records'
+                    ? 'group-records-heading'
+                    : 'text-xl font-bold text-slate-900'
               }
             >
               {compactOverview
@@ -374,9 +380,12 @@ export function GroupChartHistory({
                 : view === 'charts'
                   ? 'Group charts'
                   : view === 'records'
-                    ? 'Group record history'
+                    ? 'Group Records'
                     : 'Group chart and weigh-in history'}
             </h2>
+            {view === 'records' && !compactOverview ? (
+              <p className="group-records-unit">kg</p>
+            ) : null}
             {selectedKey ? (
               <p className="mt-2 font-semibold">
                 {series[0].label} · shared with this group only
@@ -766,11 +775,11 @@ export function GroupChartHistory({
                       role="region"
                       aria-label="Scrollable shared group weights"
                       tabIndex={0}
-                      className="relative isolate mt-5 max-h-[28rem] overflow-auto rounded-xl border border-stone-200 focus-visible:outline-2 focus-visible:outline-emerald-700"
+                      className={`relative isolate ${view === 'records' ? 'group-records-scroll mt-4 max-h-none overflow-x-auto overflow-y-visible rounded-md border border-slate-600' : 'mt-5 max-h-[28rem] overflow-auto rounded-xl border border-stone-200'} focus-visible:outline-2 focus-visible:outline-emerald-700`}
                     >
                       <table
                         aria-label="Shared group weight history"
-                        className="group-history-table table-fixed border-collapse text-left text-xs"
+                        className={`group-history-table table-fixed border-collapse text-left text-xs ${view === 'records' ? 'group-records-table' : ''}`}
                         style={{
                           width: '100%',
                           minWidth: `max(100%, ${view === 'records' ? 72 + series.length * 70 : 120 + series.length * 236}px)`,
@@ -778,7 +787,7 @@ export function GroupChartHistory({
                       >
                         <colgroup>
                           <col
-                            style={{ width: view === 'records' ? 72 : 120 }}
+                            style={{ width: view === 'records' ? '18%' : 120 }}
                           />
                           {series.map((member) => (
                             <col
@@ -786,23 +795,29 @@ export function GroupChartHistory({
                               style={
                                 view === 'records'
                                   ? {
-                                      width: `calc((100% - 72px) / ${series.length})`,
+                                      width: `calc((100% - 18%) / ${series.length})`,
                                     }
                                   : undefined
                               }
                             />
                           ))}
                         </colgroup>
-                        <caption className="p-3 text-left font-semibold">
-                          Shared weights (kg). Dashed cards are estimates;
-                          dashes mean no shared value is available.
+                        <caption
+                          className={
+                            view === 'records'
+                              ? 'sr-only'
+                              : 'p-3 text-left font-semibold'
+                          }
+                        >
+                          Shared group weights by date and member. Estimates are
+                          labeled; a dash means no shared value is available.
                         </caption>
                         <thead className="bg-stone-50">
                           <tr>
                             <th
                               scope="col"
                               aria-label="Recorded date"
-                              className="sticky left-0 top-0 z-30 bg-stone-50 px-2 py-2"
+                              className={`sticky left-0 top-0 z-30 px-2 py-3 ${view === 'records' ? 'group-records-header-cell' : 'bg-stone-50'}`}
                             >
                               Date
                             </th>
@@ -810,7 +825,7 @@ export function GroupChartHistory({
                               <th
                                 key={member.memberKey}
                                 scope="col"
-                                className="sticky top-0 z-20 break-words bg-stone-50 px-0.5 py-2 text-center align-middle"
+                                className={`sticky top-0 z-20 break-words px-0.5 py-3 text-center align-middle ${view === 'records' ? 'group-records-header-cell' : 'bg-stone-50'}`}
                               >
                                 <button
                                   type="button"
@@ -818,7 +833,7 @@ export function GroupChartHistory({
                                   aria-pressed={
                                     selectedKey === member.memberKey
                                   }
-                                  className={`inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-1 rounded px-0.5 text-[0.75rem] font-semibold text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${view === 'records' ? 'flex-col' : ''}`}
+                                  className={`inline-flex min-h-11 w-full min-w-0 items-center justify-center gap-1 rounded px-0.5 font-semibold text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${view === 'records' ? 'group-records-member flex-col' : 'text-[0.75rem]'}`}
                                   onClick={() =>
                                     setSelection({
                                       context,
@@ -835,13 +850,10 @@ export function GroupChartHistory({
                                           )?.avatarPresetId
                                         }
                                         displayName={member.label}
-                                        className="h-7! w-7! shrink-0 text-xs!"
+                                        className="h-12! w-12! shrink-0 text-base! sm:h-32! sm:w-32! sm:text-4xl!"
                                       />
                                       <span className="line-clamp-2 break-words leading-tight">
                                         {member.label}
-                                      </span>
-                                      <span className="text-[0.65rem] font-normal text-ink-muted">
-                                        kg
                                       </span>
                                     </>
                                   ) : (
@@ -858,7 +870,7 @@ export function GroupChartHistory({
                               <th
                                 scope="row"
                                 aria-label={row.date}
-                                className={`sticky left-0 z-10 whitespace-nowrap bg-white py-1 font-medium ${view === 'records' ? 'px-1 text-[0.65rem]' : 'px-2'}`}
+                                className={`sticky left-0 z-10 whitespace-nowrap py-3 font-medium ${view === 'records' ? 'group-records-date px-2 md:py-5' : 'bg-white px-2 py-1'}`}
                               >
                                 <time
                                   dateTime={row.date}
@@ -874,7 +886,7 @@ export function GroupChartHistory({
                                       <span>
                                         {formatRecordDate(row.date).day}
                                       </span>
-                                      <span className="text-[0.65rem] text-ink-muted">
+                                      <span className="text-xs text-ink-muted md:text-base">
                                         {formatRecordDate(row.date).year}
                                       </span>
                                     </>
@@ -889,24 +901,28 @@ export function GroupChartHistory({
                                   data-record-cell={
                                     view === 'records' ? '' : undefined
                                   }
-                                  className={`relative z-0 px-1 ${view === 'records' ? 'text-center' : ''} ${view === 'records' && point ? 'py-0.5' : 'py-1'}`}
+                                  className={`relative z-0 px-1 ${view === 'records' ? 'group-records-cell text-center md:py-5' : ''} ${view === 'records' && point ? 'py-0.5' : 'py-1'}`}
                                 >
                                   {point ? (
                                     point.estimated ? (
                                       <div
                                         data-record-estimate=""
                                         data-estimate-date={point.date}
-                                        className={`record-estimate relative flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-lg border border-dashed border-slate-500 bg-slate-50 p-1 text-center ${view === 'records' ? 'flex-col whitespace-normal' : 'whitespace-nowrap'}`}
+                                        className={`record-estimate relative flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-lg border border-dashed border-slate-500 bg-slate-50 p-1 text-center ${view === 'records' ? 'group-records-estimate flex-col whitespace-normal' : 'whitespace-nowrap'}`}
                                       >
                                         <div
                                           data-record-estimate-value=""
                                           className={`inline-flex min-w-0 items-center justify-center gap-1 ${view === 'records' ? 'flex-col whitespace-normal' : 'whitespace-nowrap'}`}
                                         >
-                                          <span className="text-[10px] font-semibold tracking-wide text-slate-400">
+                                          <span className="text-[10px] font-semibold tracking-wide text-slate-400 md:text-base md:italic">
                                             Estimated
                                           </span>
-                                          <span className="whitespace-nowrap text-[0.75rem] font-semibold text-slate-800">
-                                            {formatWeight(point.weightKg)} kg
+                                          <span
+                                            title={`${formatWeight(point.weightKg)} kg`}
+                                            className="whitespace-nowrap text-sm font-semibold text-slate-800 md:text-2xl"
+                                          >
+                                            {formatWeight(point.weightKg)}
+                                            {view === 'records' ? '' : ' kg'}
                                           </span>
                                         </div>
                                         {point.memberKey === ownMemberKey &&
@@ -987,12 +1003,9 @@ export function GroupChartHistory({
                                               <span
                                                 data-record-value
                                                 title={`${point.weightKg} kg`}
-                                                className={`inline-flex max-w-full items-baseline justify-center gap-0.5 whitespace-nowrap text-[0.78rem] font-bold tabular-nums ${sharedChangeColor(point.previousSharedChangeKg, true)}`}
+                                                className={`inline-flex max-w-full items-baseline justify-center gap-0.5 whitespace-nowrap text-base font-bold tabular-nums md:text-[2rem] ${sharedChangeColor(point.previousSharedChangeKg, true)}`}
                                               >
-                                                {formatWeight(point.weightKg)}{' '}
-                                                <span className="text-[0.65rem] font-medium">
-                                                  kg
-                                                </span>
+                                                {formatWeight(point.weightKg)}
                                               </span>
                                               <span
                                                 aria-hidden="true"
@@ -1013,12 +1026,12 @@ export function GroupChartHistory({
                                               </span>
                                               <span
                                                 data-record-comparison
-                                                className={`text-[0.65rem] leading-tight ${sharedChangeColor(point.previousSharedChangeKg, true)}`}
+                                                className={`text-sm font-semibold leading-tight md:text-2xl ${point.previousSharedChangeKg === null ? 'text-ink-muted' : sharedChangeColor(point.previousSharedChangeKg, true)}`}
                                               >
                                                 {point.previousSharedChangeKg ===
                                                 null
                                                   ? '—'
-                                                  : signed(
+                                                  : signedRecordChange(
                                                       point.previousSharedChangeKg,
                                                     )}
                                               </span>
@@ -1028,21 +1041,18 @@ export function GroupChartHistory({
                                               <span
                                                 data-record-value
                                                 title={`${point.weightKg} kg`}
-                                                className={`whitespace-nowrap text-[0.78rem] font-bold tabular-nums ${sharedChangeColor(point.previousSharedChangeKg, true)}`}
+                                                className={`whitespace-nowrap text-base font-bold tabular-nums md:text-[2rem] ${sharedChangeColor(point.previousSharedChangeKg, true)}`}
                                               >
-                                                {formatWeight(point.weightKg)}{' '}
-                                                <span className="text-[0.65rem] font-medium">
-                                                  kg
-                                                </span>
+                                                {formatWeight(point.weightKg)}
                                               </span>
                                               <span
                                                 data-record-comparison
-                                                className={`text-[0.65rem] leading-tight ${sharedChangeColor(point.previousSharedChangeKg, true)}`}
+                                                className={`text-sm font-semibold leading-tight md:text-2xl ${point.previousSharedChangeKg === null ? 'text-ink-muted' : sharedChangeColor(point.previousSharedChangeKg, true)}`}
                                               >
                                                 {point.previousSharedChangeKg ===
                                                 null
                                                   ? '—'
-                                                  : signed(
+                                                  : signedRecordChange(
                                                       point.previousSharedChangeKg,
                                                     )}
                                               </span>

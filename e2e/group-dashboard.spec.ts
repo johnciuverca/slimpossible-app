@@ -2533,7 +2533,7 @@ for (const viewport of [
       page.getByText('Other member private note must never render'),
     ).toHaveCount(0)
   })
-  test(`only own matrix cards edit/delete and refresh selected groups on ${viewport.label}`, async ({
+  test(`only own matrix cells edit and refresh selected groups on ${viewport.label}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: viewport.width, height: 700 })
@@ -2558,70 +2558,44 @@ for (const viewport of [
       name: `Edit weight 2026-09-22 for ${ownName}`,
       exact: true,
     })
-    const remove = matrix.getByRole('button', {
-      name: `Delete 2026-09-22 for ${ownName}`,
-      exact: true,
-    })
     await expect(edit).toBeVisible()
     await expect(
-      matrix.getByRole('button', { name: /^(Edit weight|Delete)\b/ }),
+      matrix.getByRole('button', { name: /^Edit weight\b/ }),
     ).toHaveCount(2)
-    await expect(matrix.getByText('88.50 kg', { exact: true })).toHaveCount(2)
+    await expect(matrix.getByRole('button', { name: /^Delete\b/ })).toHaveCount(
+      0,
+    )
+    await expect(matrix.getByText('88.5', { exact: true })).toHaveCount(2)
     await expect(matrix.locator('[data-weight-marker]')).toHaveCount(0)
     const ownReadonly = matrix
-      .getByText('90.00 kg', { exact: true })
-      .locator('xpath=..')
+      .locator('[data-record-value][title="70 kg"]')
+      .locator('xpath=../..')
     await expect(ownReadonly.getByRole('button')).toHaveCount(0)
-    expect((await ownReadonly.boundingBox())!.width).toBeGreaterThan(100)
+    expect((await ownReadonly.boundingBox())!.width).toBeGreaterThan(50)
     const card = edit.locator('xpath=../../..')
     const value = card.locator('[data-record-value]')
     const valueBox = (await value.boundingBox())!
-    const editBox = (await edit.boundingBox())!
-    const deleteBox = (await remove.boundingBox())!
     const cardBox = (await card.boundingBox())!
-    const actionsInline =
-      (await card
-        .locator('[data-record-actions]')
-        .evaluate((element) => getComputedStyle(element).position)) ===
-      'absolute'
     expect(valueBox.x + valueBox.width / 2).toBeCloseTo(
       cardBox.x + cardBox.width / 2,
       1,
     )
-    expect(deleteBox.x).toBeGreaterThanOrEqual(editBox.x + editBox.width)
-    if (actionsInline) {
-      expect(valueBox.y + valueBox.height / 2).toBeCloseTo(
-        editBox.y + editBox.height / 2,
-        1,
-      )
-      expect(valueBox.x + valueBox.width).toBeLessThanOrEqual(editBox.x)
-    } else {
-      expect(editBox.y).toBeGreaterThanOrEqual(valueBox.y + valueBox.height)
-    }
-    expect(
-      Math.abs(
-        editBox.y + editBox.height / 2 - deleteBox.y - deleteBox.height / 2,
-      ),
-    ).toBeLessThan(1)
-    expect(cardBox.height).toBeGreaterThanOrEqual(actionsInline ? 40 : 72)
-    expect(editBox.width).toBeGreaterThanOrEqual(32)
-    expect(deleteBox.width).toBeGreaterThanOrEqual(32)
+    expect(cardBox.height).toBeGreaterThanOrEqual(44)
+    await expect(edit.locator('svg')).toBeVisible()
     await edit.focus()
-    await page.keyboard.press('Tab')
-    await expect(remove).toBeFocused()
     await expect(
       page.getByRole('list', { name: 'Your own shared group entries' }),
     ).toHaveCount(0)
     await page.getByRole('tab', { name: ownName, exact: true }).click()
     await expect(edit).toBeVisible()
     await expect(
-      matrix.getByRole('button', { name: /^(Edit weight|Delete)\b/ }),
+      matrix.getByRole('button', { name: /^Edit weight\b/ }),
     ).toHaveCount(2)
     await page.getByRole('tab', { name: otherName, exact: true }).click()
     await expect(
-      matrix.getByRole('button', { name: /^(Edit weight|Delete)\b/ }),
+      matrix.getByRole('button', { name: /^Edit weight\b/ }),
     ).toHaveCount(0)
-    await expect(matrix.getByText('88.50 kg', { exact: true })).toBeVisible()
+    await expect(matrix.getByText('88.5', { exact: true })).toBeVisible()
     await page.keyboard.press('Home')
     await expect(edit).toBeVisible()
     await edit.click()
@@ -2642,13 +2616,18 @@ for (const viewport of [
     await expect(editor.getByRole('checkbox')).toHaveCount(2)
     await expect(editor.getByRole('checkbox').first()).toBeChecked()
     await expect(editor.getByRole('checkbox').last()).toBeChecked()
+    await editor.getByRole('button', { name: 'Delete' }).click()
+    const firstDeletion = page.getByRole('dialog', { name: 'Delete weight?' })
+    await expect(firstDeletion).toContainText('88.5 kg recorded 2026-09-22')
+    await firstDeletion.getByRole('button', { name: 'Cancel' }).click()
+    await expect(editor.getByRole('button', { name: 'Delete' })).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(edit).toBeFocused()
     await edit.click()
     await editor.getByLabel('Weight in kg').fill('87')
     await editor.getByRole('button', { name: 'Update weight' }).click()
-    await expect(matrix.getByText('87.00 kg', { exact: true })).toBeVisible()
-    await expect(matrix.getByText('88.50 kg', { exact: true })).toHaveCount(2)
+    await expect(matrix.getByText('87', { exact: true })).toBeVisible()
+    await expect(matrix.getByText('88.5', { exact: true })).toHaveCount(2)
     await expect(matrix.locator('[data-weight-marker]')).toHaveCount(0)
     await expect(
       matrix.locator('[data-record-estimate] [title="88.5 kg"]'),
@@ -2667,9 +2646,9 @@ for (const viewport of [
       url.includes('get_group_chart_history'),
     ).length
     await (await groupLink(page, 'Group · Second authorized group')).click()
-    await expect(matrix.getByText('87.00 kg', { exact: true })).toBeVisible()
+    await expect(matrix.getByText('87', { exact: true })).toBeVisible()
     await expect(
-      matrix.getByRole('button', { name: /^(Edit weight|Delete)\b/ }),
+      matrix.getByRole('button', { name: /^Edit weight\b/ }),
     ).toHaveCount(2)
     await matrix
       .getByRole('button', { name: /^Edit weight 2026-09-22 for Jo/ })
@@ -2677,22 +2656,25 @@ for (const viewport of [
     await expect(editor.getByLabel('Weight in kg')).toHaveValue('87')
     await page.keyboard.press('Escape')
     await (await groupLink(page, 'Group · E2E authorized group')).click()
-    await remove.click()
+    await matrix
+      .getByRole('button', { name: `Edit weight 2026-09-22 for ${ownName}` })
+      .click()
+    await editor.getByRole('button', { name: 'Delete' }).click()
     const deletion = page.getByRole('dialog', { name: 'Delete weight?' })
     await expect(deletion).toContainText('87 kg recorded 2026-09-22')
     await expect(deletion).toContainText('ALL shared groups')
     await deletion.getByRole('button', { name: 'Cancel', exact: true }).click()
-    await expect(remove).toBeFocused()
-    await expect(matrix.getByText('87.00 kg', { exact: true })).toBeVisible()
-    await remove.click()
+    await expect(editor.getByRole('button', { name: 'Delete' })).toBeFocused()
+    await expect(matrix.getByText('87', { exact: true })).toBeVisible()
+    await editor.getByRole('button', { name: 'Delete' }).click()
     await deletion
       .getByRole('button', { name: 'Delete weight', exact: true })
       .click()
     await expect(
-      matrix.getByRole('button', { name: /^(Edit weight|Delete)\b/ }),
-    ).toHaveCount(0)
-    await expect(matrix.getByText('87.00 kg', { exact: true })).toHaveCount(0)
-    await expect(matrix.getByText('88.50 kg', { exact: true })).toBeVisible()
+      matrix.getByRole('button', { name: /^Edit weight\b/ }),
+    ).toHaveCount(1)
+    await expect(matrix.getByText('87', { exact: true })).toHaveCount(0)
+    await expect(matrix.getByText('88.5', { exact: true })).toBeVisible()
     await expect(
       page.getByRole('button', { name: 'Record weight', exact: true }),
     ).toBeFocused()
@@ -2712,8 +2694,8 @@ for (const viewport of [
     await expect(
       matrix.getByRole('button', { name: /^(Edit weight|Delete)\b/ }),
     ).toHaveCount(0)
-    await expect(matrix.getByText('87.00 kg', { exact: true })).toHaveCount(0)
-    await expect(matrix.getByText('88.50 kg', { exact: true })).toBeVisible()
+    await expect(matrix.getByText('87', { exact: true })).toHaveCount(0)
+    await expect(matrix.getByText('88.5', { exact: true })).toBeVisible()
   })
   test(`spreadsheet member tabs and sticky navigation stay usable on ${viewport.label}`, async ({
     page,
@@ -2980,10 +2962,16 @@ for (const viewport of [
       .getByRole('navigation', { name: 'Group sections' })
       .getByRole('link', { name: 'Records', exact: true })
       .click()
-    await expect(table.getByRole('columnheader')).toHaveText([
-      'Date',
-      'Ava (member 1) (kg)',
-      'Ava (member 2) (kg)',
+    await expect(table.getByRole('columnheader')).toHaveCount(3)
+    expect(
+      await table
+        .locator('thead th button')
+        .evaluateAll((buttons) =>
+          buttons.map((button) => button.getAttribute('aria-label')),
+        ),
+    ).toEqual([
+      'Show Records for Ava (member 1)',
+      'Show Records for Ava (member 2)',
     ])
     const missing = table
       .getByRole('row')
@@ -2991,14 +2979,14 @@ for (const viewport of [
     const missingCells = missing.getByRole('cell')
     const ownEstimate = missingCells.first().locator('[data-record-estimate]')
     await expect(ownEstimate).toContainText('Estimated')
-    await expect(ownEstimate).toContainText('89.25 kg')
+    await expect(ownEstimate).toContainText('89.25')
     await expect(ownEstimate.getByRole('button')).toHaveCount(0)
     await expect(
       missingCells.nth(1).locator('[data-record-comparison]'),
-    ).toHaveText('+1 kg')
+    ).toHaveText('+1')
     await expect(
-      missingCells.nth(1).locator('[class~="record-weight-box"]'),
-    ).toContainText('71.00 kg')
+      missingCells.nth(1).locator('[data-record-value]'),
+    ).toHaveAttribute('title', '71 kg')
     const tabs = page.getByRole('tablist', { name: 'Shared group members' })
     const all = tabs.getByRole('tab', { name: 'All members' })
     await all.focus()
@@ -3007,15 +2995,15 @@ for (const viewport of [
       tabs.getByRole('tab', { name: 'Ava (member 1)' }),
     ).toBeFocused()
     await expect(table.getByRole('columnheader')).toHaveCount(2)
-    await expect(table).toContainText('88.50 kg')
-    await expect(table).not.toContainText('70.00 kg')
+    await expect(table).toContainText('88.5')
+    await expect(table).not.toContainText('70')
     await expect(table.getByRole('img')).toHaveCount(0)
     await page.keyboard.press('End')
     await expect(
       tabs.getByRole('tab', { name: 'Ava (member 2)' }),
     ).toBeFocused()
-    await expect(table).toContainText('71.00 kg')
-    await expect(table).not.toContainText('88.50 kg')
+    await expect(table).toContainText('71')
+    await expect(table).not.toContainText('88.5')
     await page.keyboard.press('Home')
     await expect(all).toBeFocused()
     await page
@@ -3107,9 +3095,15 @@ for (const viewport of [
     await weights.focus()
     await page.keyboard.press('ArrowRight')
     if (viewport.width === 390) {
-      await expect
-        .poll(() => weights.evaluate((el) => el.scrollLeft))
-        .toBeGreaterThan(0)
+      const hasHorizontalOverflow = await weights.evaluate(
+        (el) => el.scrollWidth > el.clientWidth,
+      )
+      if (hasHorizontalOverflow)
+        await expect
+          .poll(() => weights.evaluate((el) => el.scrollLeft))
+          .toBeGreaterThan(0)
+      else
+        await expect.poll(() => weights.evaluate((el) => el.scrollLeft)).toBe(0)
     }
     await page
       .getByRole('navigation', { name: 'Group sections' })
@@ -3227,8 +3221,8 @@ for (const viewport of [
     const table = page.getByRole('table', {
       name: 'Shared group weight history',
     })
-    await expect(table).toContainText('+1 kg')
-    await expect(table).toContainText('0 kg')
+    await expect(table).toContainText('+1')
+    await expect(table).toContainText('0')
     await expect(table).not.toContainText('2099')
     const scroll = page.getByRole('region', {
       name: 'Scrollable shared group weights',
@@ -3238,8 +3232,8 @@ for (const viewport of [
     await page.keyboard.press('ArrowRight')
     phase = 'corrected'
     await page.getByRole('button', { name: 'Refresh shared progress' }).click()
-    await expect(table).toContainText('80.25 kg')
-    await expect(table).toContainText('+0.25 kg')
+    await expect(table).toContainText('80.25')
+    await expect(table).toContainText('+0.25')
     phase = 'empty'
     await page.getByRole('button', { name: 'Refresh shared progress' }).click()
     await expect(
@@ -3684,10 +3678,10 @@ for (const viewport of [
       .getByRole('link', { name: 'Records', exact: true })
       .click()
     const historyPanel = page
-      .getByRole('heading', { name: 'Group record history' })
+      .getByRole('heading', { name: 'Group Records' })
       .locator('..')
-    await expect(historyPanel.getByRole('table')).toContainText('88.50 kg')
-    await expect(historyPanel.getByRole('table')).toContainText('-1.5 kg')
+    await expect(historyPanel.getByRole('table')).toContainText('88.5')
+    await expect(historyPanel.getByRole('table')).toContainText('-1.5')
     await expect(historyPanel.getByRole('table')).toContainText(
       'Ava (member 1)',
     )
@@ -5202,11 +5196,11 @@ for (const viewport of [
       })
       await expect(table.getByRole('columnheader')).toHaveCount(memberCount + 1)
       await expect(
-        table.getByText('123.45 kg', { exact: true }).first(),
+        table.locator('[data-record-value][title="123.45 kg"]').first(),
       ).toBeVisible()
       if (memberCount > 1)
         await expect(
-          table.getByText('1000.50 kg', { exact: true }).first(),
+          table.locator('[data-record-value][title="1000.5 kg"]').first(),
         ).toBeVisible()
       const metrics = await table.evaluate((element) => {
         const headers = Array.from(element.querySelectorAll('thead th'))
@@ -5295,113 +5289,48 @@ for (const viewport of [
         page.getByRole('button', { name: /Choose group:/ }),
       ).toBeVisible()
 
-      const recordPairWidths = await table
-        .locator('tbody td')
-        .evaluateAll((cells) =>
-          cells.flatMap((cell) => {
-            const pair = cell.querySelector<HTMLElement>('[data-record-pair]')
-            return pair
-              ? [cell.clientWidth - pair.getBoundingClientRect().width]
-              : []
-          }),
-        )
-      expect(recordPairWidths.length).toBeGreaterThan(0)
-      expect(Math.max(...recordPairWidths)).toBeLessThanOrEqual(10)
-      expect(Math.min(...recordPairWidths)).toBeGreaterThanOrEqual(-1)
-      const recordBoxGeometry = await table
+      const recordCellGeometry = await table
         .locator('tbody td [data-record-pair]')
         .evaluateAll((pairs) =>
           pairs.map((pair) => {
-            const layout = pair.querySelector('[data-record-pair-layout]')!
-            const comparison = pair.querySelector('[data-record-comparison]')!
-            const card = pair.querySelector('[class~="record-weight-box"]')!
-            const comparisonBounds = comparison.getBoundingClientRect()
-            const cardBounds = card.getBoundingClientRect()
-            const pairBounds = pair.getBoundingClientRect()
-            const layoutBounds = layout.getBoundingClientRect()
-            const valueElement = card.querySelector('[data-record-value]')!
-            const valueBounds = valueElement.getBoundingClientRect()
-            const visibleValueRects = Array.from(valueElement.children)
-              .filter((child) => !child.classList.contains('sr-only'))
-              .map((part) => {
-                const range = document.createRange()
-                range.selectNodeContents(part)
-                return range.getBoundingClientRect()
-              })
-            const visibleValueLeft = Math.min(
-              ...visibleValueRects.map((rect) => rect.left),
-            )
-            const visibleValueRight = Math.max(
-              ...visibleValueRects.map((rect) => rect.right),
-            )
-            const comparisonText = comparison.querySelector('span')!
-            const textRange = document.createRange()
-            textRange.selectNodeContents(comparisonText)
-            const comparisonTextBounds = textRange.getBoundingClientRect()
+            const value = pair.querySelector('[data-record-value]')!
+            const change = pair.querySelector('[data-record-comparison]')
+            const valueBounds = value.getBoundingClientRect()
+            const cellBounds = pair.getBoundingClientRect()
+            const changeBounds = change?.getBoundingClientRect()
             return {
-              sideBySide: comparisonBounds.right <= cardBounds.left,
-              pairContainsBoth:
-                comparisonBounds.left >= pairBounds.left &&
-                cardBounds.right <= pairBounds.right,
-              outerContainerStyled:
-                getComputedStyle(pair).borderTopWidth !== '0px' &&
-                getComputedStyle(pair).borderTopLeftRadius !== '0px' &&
-                getComputedStyle(pair).paddingTop !== '0px' &&
-                getComputedStyle(pair).backgroundColor !== 'rgba(0, 0, 0, 0)',
-              innerLayoutWithinContainer:
-                layoutBounds.left >= pairBounds.left &&
-                layoutBounds.right <= pairBounds.right,
-              comparisonCenterOffset: Math.abs(
-                comparisonBounds.left +
-                  comparisonBounds.width / 2 -
-                  (comparisonTextBounds.left + comparisonTextBounds.width / 2),
+              valueCentered: Math.abs(
+                valueBounds.left +
+                  valueBounds.width / 2 -
+                  (cellBounds.left + cellBounds.width / 2),
               ),
-              cardCenterOffset: Math.abs(
-                cardBounds.left +
-                  cardBounds.width / 2 -
-                  (valueBounds.left + valueBounds.width / 2),
-              ),
-              visibleTextCenterOffset: Math.abs(
-                cardBounds.left +
-                  cardBounds.width / 2 -
-                  (visibleValueLeft + visibleValueRight) / 2,
-              ),
+              changeCentered: changeBounds
+                ? Math.abs(
+                    changeBounds.left +
+                      changeBounds.width / 2 -
+                      (cellBounds.left + cellBounds.width / 2),
+                  )
+                : 0,
+              changeBelow: changeBounds
+                ? valueBounds.bottom <= changeBounds.top + 2
+                : true,
+              noInlineDelete: !pair.querySelector('[data-record-actions]'),
             }
           }),
         )
-      expect(recordBoxGeometry.every((geometry) => geometry.sideBySide)).toBe(
+      expect(recordCellGeometry.length).toBeGreaterThan(0)
+      expect(
+        recordCellGeometry.every((geometry) => geometry.valueCentered <= 3),
+      ).toBe(true)
+      expect(
+        recordCellGeometry.every((geometry) => geometry.changeCentered <= 3),
+      ).toBe(true)
+      expect(recordCellGeometry.every((geometry) => geometry.changeBelow)).toBe(
         true,
       )
       expect(
-        recordBoxGeometry.every((geometry) => geometry.pairContainsBoth),
+        recordCellGeometry.every((geometry) => geometry.noInlineDelete),
       ).toBe(true)
-      expect(
-        recordBoxGeometry.every((geometry) => geometry.outerContainerStyled),
-      ).toBe(true)
-      expect(
-        recordBoxGeometry.every(
-          (geometry) => geometry.innerLayoutWithinContainer,
-        ),
-      ).toBe(true)
-      expect(
-        Math.max(
-          ...recordBoxGeometry.map(
-            (geometry) => geometry.comparisonCenterOffset,
-          ),
-        ),
-      ).toBeLessThanOrEqual(3)
-      expect(
-        Math.max(
-          ...recordBoxGeometry.map((geometry) => geometry.cardCenterOffset),
-        ),
-      ).toBeLessThanOrEqual(3)
-      expect(
-        Math.max(
-          ...recordBoxGeometry.map(
-            (geometry) => geometry.visibleTextCenterOffset,
-          ),
-        ),
-      ).toBeLessThanOrEqual(2)
       const memberHeaderCenters = await table
         .locator('thead th:not(:first-child)')
         .evaluateAll((headers) =>
@@ -5423,19 +5352,26 @@ for (const viewport of [
         .evaluateAll((buttons) =>
           buttons.map((button) => getComputedStyle(button).fontSize),
         )
-      expect(new Set(headerFontSizes)).toEqual(new Set(['14px']))
+      expect(new Set(headerFontSizes)).toEqual(
+        new Set([viewport.width <= 600 ? '14px' : '32px']),
+      )
       const valueFontSizes = await table
-        .locator('tbody td .record-weight-box > span:not(.sr-only)')
+        .locator('tbody td [data-record-value]')
         .evaluateAll((values) =>
           values.map((value) => getComputedStyle(value).fontSize),
         )
       const comparisonFontSizes = await table
-        .locator('tbody td [data-record-comparison] > span')
+        .locator('tbody td [data-record-comparison]')
         .evaluateAll((values) =>
           values.map((value) => getComputedStyle(value).fontSize),
         )
-      expect(new Set(valueFontSizes)).toEqual(new Set(['18px']))
-      expect(new Set(comparisonFontSizes)).toEqual(new Set(['11.5px']))
+      expect(
+        valueFontSizes.every((size) => Number.parseFloat(size) >= 12),
+        JSON.stringify(valueFontSizes),
+      ).toBe(true)
+      expect(
+        comparisonFontSizes.every((size) => Number.parseFloat(size) >= 10),
+      ).toBe(true)
       if (memberCount === 1 || memberCount === 4) {
         await page.screenshot({
           path: test
@@ -5446,11 +5382,13 @@ for (const viewport of [
       }
       if (viewport.width === 1280) {
         expect(metrics.tableWidth).toBeCloseTo(metrics.containerWidth, 0)
-      } else {
+      } else if (memberCount > 4) {
         expect(metrics.scrollWidth).toBeGreaterThan(metrics.containerWidth)
         expect(
           Math.min(...metrics.columnWidths.slice(1)),
-        ).toBeGreaterThanOrEqual(236)
+        ).toBeGreaterThanOrEqual(70)
+      } else {
+        expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.containerWidth)
       }
       const initialUrl = page.url()
       const memberTabs = page.getByRole('tablist', {

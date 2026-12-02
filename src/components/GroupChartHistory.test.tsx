@@ -101,14 +101,14 @@ describe('Group chart history', () => {
       'border-slate-500',
       'bg-slate-50',
     )
-    expect(estimateCard).toHaveTextContent('89.25 kg')
-    expect(estimateCard).toHaveTextContent('Estimated89.25 kg')
+    expect(estimateCard).toHaveTextContent('89.25')
+    expect(estimateCard).toHaveTextContent('Estimated89.25')
     expect(estimateCard).not.toHaveTextContent('Record weight')
     const table = screen.getByRole('table', {
       name: 'Shared group weight history',
     })
     const actualWeight = table.querySelector('[title="88.5 kg"]')
-    expect(actualWeight).toHaveClass('font-bold', 'text-[0.78rem]')
+    expect(actualWeight).toHaveClass('font-bold', 'text-base', 'md:text-[2rem]')
     expect(actualWeight).toHaveAttribute('data-record-value', 'true')
     expect(actualWeight?.parentElement).toHaveClass('flex-col')
     expect(within(table).getAllByRole('row')).toHaveLength(4)
@@ -176,28 +176,28 @@ describe('Group chart history', () => {
     ).toBe(first.layout)
     expect(first.pair).toHaveClass('w-full')
     expect(first.layout).toHaveClass('flex', 'flex-col')
-    expect(first.change).toHaveClass('text-ink')
-    expect(first.changeContainer).toHaveClass('text-ink')
+    expect(first.change).toHaveClass('text-ink-muted')
+    expect(first.changeContainer).toHaveClass('text-ink-muted')
 
     const loss = comparison('2026-09-02')
     expect(loss.value).toHaveClass('text-forest-800')
-    expect(loss.change).toHaveTextContent('-0.75 kg')
+    expect(loss.change).toHaveTextContent('-0.75')
     expect(loss.change).toHaveClass('text-forest-800')
 
     const gain = comparison('2026-09-03')
     expect(gain.value).toHaveClass('text-record-gain')
-    expect(gain.change).toHaveTextContent('+1.25 kg')
+    expect(gain.change).toHaveTextContent('+1.25')
     expect(gain.change).toHaveClass('text-record-gain')
 
     const unchanged = comparison('2026-09-04')
     expect(unchanged.value).toHaveClass('text-ink')
-    expect(unchanged.change).toHaveTextContent('0 kg')
+    expect(unchanged.change).toHaveTextContent('0')
     expect(unchanged.change).toHaveClass('text-ink')
 
     const roundedZero = comparison('2026-09-05')
     expect(roundedZero.value).toHaveClass('text-ink')
-    expect(roundedZero.change).toHaveTextContent('0 kg')
-    expect(roundedZero.change).not.toHaveTextContent('-0 kg')
+    expect(roundedZero.change).toHaveTextContent('0')
+    expect(roundedZero.change).not.toHaveTextContent('-0')
     expect(table).not.toHaveTextContent('Previous shared entry')
     expect(load).toHaveBeenCalledTimes(1)
     expect(load).toHaveBeenCalledWith('group')
@@ -1124,7 +1124,7 @@ describe('Group chart history', () => {
     expect(
       within(
         screen.getByRole('region', {
-          name: 'Group record history',
+          name: 'Group Records',
         }),
       ).queryByRole('img'),
     ).not.toBeInTheDocument()
