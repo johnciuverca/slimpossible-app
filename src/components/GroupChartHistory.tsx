@@ -429,6 +429,7 @@ export function GroupChartHistory({
                           id: member.memberKey,
                           color: memberColors.get(member.memberKey)!,
                           title: `${member.label} recorded shared weights`,
+                          rangeLabel: member.label,
                           points: [
                             ...member.points.map((point) => ({
                               date: point.date,
@@ -438,7 +439,7 @@ export function GroupChartHistory({
                               markerLabel: `Recorded weight for ${member.label} on ${formatChartDate(point.date)}`,
                               tooltip: (
                                 <>
-                                  {member.label} —{' '}
+                                  {member.label} — Recorded{' '}
                                   <span className="whitespace-nowrap">
                                     {formatChartDate(point.date)}:{' '}
                                     {formatWeight(point.weightKg)} kg

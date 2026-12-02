@@ -6,15 +6,31 @@ for (const width of [1280, 390]) {
   }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.addInitScript(() => {
-      const ago = (days: number) =>
-        new Date(Date.now() - days * 86400000).toISOString().slice(0, 10)
+      const today = new Date()
+      const currentMonday = new Date(
+        Date.UTC(
+          today.getUTCFullYear(),
+          today.getUTCMonth(),
+          today.getUTCDate(),
+        ),
+      )
+      currentMonday.setUTCDate(
+        currentMonday.getUTCDate() - ((currentMonday.getUTCDay() + 6) % 7),
+      )
+      currentMonday.setUTCDate(currentMonday.getUTCDate() - 14)
+      const olderWeekDates = [1, 2, 3].map((offset) => {
+        const date = new Date(currentMonday)
+        date.setUTCDate(date.getUTCDate() + offset)
+        return date.toISOString().slice(0, 10)
+      })
+      const dates = [...olderWeekDates, today.toISOString().slice(0, 10)]
       localStorage.setItem(
         'slimpossible.local.personal-weigh-ins',
         JSON.stringify(
-          [60, 59, 58, 0].map((days, index) => ({
+          dates.map((date, index) => ({
             id: `synthetic-chart-label-${index}`,
             userId: 'user-alex',
-            date: ago(days),
+            date,
             weightKg: index === 3 ? 85 : 90,
             sharedChallengeIds: [],
             note: 'Synthetic label-layout test',

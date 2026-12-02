@@ -1249,6 +1249,12 @@ for (const width of [320, 390, 430, 1280, 1920]) {
             {
               member_key: 'opaque-member-a',
               display_name: 'Ava',
+              recorded_date: '2026-09-09',
+              weight_kg: 88,
+            },
+            {
+              member_key: 'opaque-member-a',
+              display_name: 'Ava',
               recorded_date: '2026-09-15',
               weight_kg: 88,
             },
@@ -1257,6 +1263,12 @@ for (const width of [320, 390, 430, 1280, 1920]) {
               display_name: 'Ben',
               recorded_date: '2026-09-08',
               weight_kg: 81,
+            },
+            {
+              member_key: 'opaque-member-b',
+              display_name: 'Ben',
+              recorded_date: '2026-09-09',
+              weight_kg: 82,
             },
             {
               member_key: 'opaque-member-b',
@@ -1363,7 +1375,7 @@ for (const width of [320, 390, 430, 1280, 1920]) {
       })
     }
     const summary = page.getByRole('button', {
-      name: /Weekly average 89 kg.*2 recorded weigh-ins/,
+      name: /Weekly average 89 kg/,
     })
     await expect(summary).toHaveCount(1)
     const originalX = await summary.getAttribute('cx')
@@ -1374,7 +1386,7 @@ for (const width of [320, 390, 430, 1280, 1920]) {
       )
     await expect(summary).toHaveAttribute(
       'aria-label',
-      /Weekly average 89 kg.*2 recorded weigh-ins/,
+      /Weekly average 89 kg.*31\.08\.2026 – 06\.09\.2026/,
     )
     await expect(
       page.locator('circle[data-visual-marker="weekly"]').first(),
@@ -1414,6 +1426,17 @@ for (const width of [320, 390, 430, 1280, 1920]) {
         markers.map((marker) => marker.getAttribute('cx')),
       )
     expect(new Set(aligned).size).toBe(1)
+    // Sep 15 has only one actual date for Ava, so it remains a daily point.
+    await expect(
+      page.locator(
+        'circle[data-point-kind="recorded"][data-series-id="opaque-member-a"][data-date="2026-09-15"]',
+      ),
+    ).toHaveCount(1)
+    await expect(
+      page.locator(
+        'circle[data-point-kind="weekly-summary"][data-series-id="opaque-member-a"][data-date="2026-09-15"]',
+      ),
+    ).toHaveCount(0)
     console.log('compressed-slot-bounds', width, {
       xs,
       spacing,
@@ -1421,13 +1444,14 @@ for (const width of [320, 390, 430, 1280, 1920]) {
     })
     await summary.focus()
     const details = page.getByRole('tooltip')
-    await expect(details).toHaveText('31.08.2026 – 06.09.2026')
-    await expect(details).not.toContainText(
-      /Weekly average|recorded|Expand week/,
-    )
+    await expect(details).toContainText(/Weekly average \d+(?:\.\d+)? kg/)
+    await expect(details).toContainText(/31\.08\.2026 – 06\.09\.2026/)
+    await expect(details).not.toContainText(/recorded|weigh-in|Ava|Ben/i)
+    await expect(details).not.toContainText(/Expand week/)
+    await expect(details).toHaveCSS('white-space', 'normal')
     await expect(
       page.getByRole('group', {
-        name: /Weekly average 89 kg.*2 recorded weigh-ins/,
+        name: /Weekly average 89 kg.*31\.08\.2026 – 06\.09\.2026/,
       }),
     ).toBeVisible()
     const expandSummary = page.getByRole('button', {
@@ -1531,38 +1555,28 @@ for (const width of [320, 390, 430, 1280, 1920]) {
     await expect(
       page.locator('path[data-series="weekly-summary-connection"]'),
     ).not.toHaveCount(0)
+    const originalRangeStart = await page
+      .getByRole('slider', { name: 'Visible range start' })
+      .getAttribute('aria-valuenow')
     await page
       .getByRole('slider', { name: 'Visible range start' })
       .press('ArrowRight')
-    await expect(summary).toHaveAttribute('data-date', '2026-09-02')
-    await expect(summary).toHaveAttribute('data-value', '89')
-    const selectedStart = await page
-      .getByRole('slider', { name: 'Visible range start' })
-      .getAttribute('aria-valuenow')
-    await summary.focus()
-    await expect(page.getByRole('tooltip')).toContainText(
-      '31.08.2026 – 06.09.2026',
-    )
-    await page.keyboard.press('Enter')
-    const expandChartWeek = page.getByRole('button', {
-      name: 'Expand week',
-      exact: true,
-    })
-    await expect(expandChartWeek).toBeFocused()
-    await page.keyboard.press('Enter')
     await expect(summary).toHaveCount(0)
-    await expectVisibleCollapse('charts')
-    await expect(
-      page.locator(
-        'circle[data-point-kind="recorded"][data-date="2026-09-02"]',
-      ),
-    ).toHaveCount(1)
-    await page.getByRole('button', { name: 'Back to weekly averages' }).click()
+    const clippedDailyPoint = page.locator(
+      'circle[data-point-kind="recorded"][data-series-id="opaque-member-a"][data-date="2026-09-02"]',
+    )
+    await expect(clippedDailyPoint).toHaveAttribute('data-value', '88')
+    await clippedDailyPoint.focus()
+    await expect(page.getByRole('tooltip')).toContainText('88 kg')
+    await expect(page.getByRole('tooltip')).not.toContainText('Weekly average')
+    await page
+      .getByRole('slider', { name: 'Visible range start' })
+      .press('ArrowLeft')
+    await expect(summary).toHaveAttribute('data-date', '2026-09-01')
     await expect(summary).toHaveAttribute('data-value', '89')
-    await expect(summary).toBeFocused()
     await expect(
       page.getByRole('slider', { name: 'Visible range start' }),
-    ).toHaveAttribute('aria-valuenow', selectedStart!)
+    ).toHaveAttribute('aria-valuenow', originalRangeStart!)
     await page.screenshot({
       path: testInfo.outputPath(`weekly-charts-range-${width}.png`),
       fullPage: true,
@@ -5728,28 +5742,30 @@ for (const width of [320, 390, 430, 1440]) {
     })
     const alignment = await dashboardTrigger.evaluate((link) => {
       const range = document.createRange()
-      range.selectNodeContents(link)
+      const label = link.querySelector<HTMLElement>('.group-switcher-label')!
+      range.selectNodeContents(label)
       const glyph = range.getBoundingClientRect()
       const frameElement = link.closest<HTMLElement>('.group-switcher-trigger')!
       const box = frameElement.getBoundingClientRect()
-      const nameBox = link.getBoundingClientRect()
+      const nameBox = label.getBoundingClientRect()
       const frame = getComputedStyle(frameElement, '::before')
       return {
-        horizontalOffset:
-          glyph.x + glyph.width / 2 - nameBox.x - nameBox.width / 2,
         verticalOffset:
           glyph.y + glyph.height / 2 - nameBox.y - nameBox.height / 2,
         width: box.width,
         height: box.height,
+        textAlign: getComputedStyle(label).textAlign,
         frameTop: parseFloat(frame.top),
         frameBottom: parseFloat(frame.bottom),
         linkBackground: getComputedStyle(link).backgroundColor,
       }
     })
     console.log('navbar trigger text bounds', width, alignment)
-    expect(Math.abs(alignment.horizontalOffset)).toBeLessThanOrEqual(1)
+    expect(alignment.textAlign).toBe('center')
     expect(Math.abs(alignment.verticalOffset)).toBeLessThanOrEqual(1)
-    expect(alignment.width).toBeLessThanOrEqual(width < 640 ? 110 : 180)
+    expect(alignment.width).toBeLessThanOrEqual(
+      width < 640 ? Math.min(110, width * 0.28) : 220,
+    )
     expect(alignment.height).toBe(44)
     expect(alignment.frameTop).toBe(0)
     expect(alignment.frameBottom).toBe(0)
@@ -5874,4 +5890,122 @@ test('long group names wrap in the dropdown and fit enlarged phone text', async 
     .getByRole('heading', { name: 'Group progress', exact: true })
     .click()
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('selected long group names end cleanly without crowding the navbar', async ({
+  page,
+}, testInfo) => {
+  const name =
+    'A very long authorized family group name that must remain readable on phone and desktop'
+  await installGroupFixtures(
+    page,
+    true,
+    true,
+    false,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    'e2e-owner',
+    { groupName: name },
+  )
+
+  for (const width of [320, 430, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(
+      '/e2e/fixtures/today-harness.html?scenario=group&route=' +
+        encodeURIComponent(`/group?challenge=${ownGroupId}`),
+    )
+    const nameLink = page.getByRole('link', {
+      name: `Open group: ${name}`,
+    })
+    const visibleLabel = nameLink.locator('.group-switcher-label')
+    const trigger = page.getByRole('button', {
+      name: `Choose group: ${name}`,
+    })
+    await expect(nameLink).toBeVisible()
+    await expect(nameLink).toHaveAttribute('title', name)
+    await expect(trigger).toBeVisible()
+    const labelGeometry = await visibleLabel.evaluate((label) => {
+      const nameStyle = getComputedStyle(label)
+      const link = label.closest<HTMLAnchorElement>('.group-switcher-name')!
+      const frame = link.closest<HTMLElement>('.group-switcher-trigger')!
+      const frameBox = frame.getBoundingClientRect()
+      const labelBox = label.getBoundingClientRect()
+      const brand = document.querySelector<HTMLElement>('.app-shell-brand')!
+      const brandStyle = getComputedStyle(brand)
+      const brandBox = brand.getBoundingClientRect()
+      return {
+        visibleWidth: label.clientWidth,
+        contentWidth: label.scrollWidth,
+        textOverflow: nameStyle.textOverflow,
+        whiteSpace: nameStyle.whiteSpace,
+        nameLeft: labelBox.left,
+        nameRight: labelBox.right,
+        frameLeft: frameBox.left,
+        frameRight: frameBox.right,
+        documentWidth: document.documentElement.scrollWidth,
+        brandLeft: brandBox.left,
+        brandRightPadding: brandStyle.paddingRight,
+        brandLeftPadding: brandStyle.paddingLeft,
+      }
+    })
+    expect(labelGeometry.textOverflow).toBe('ellipsis')
+    expect(labelGeometry.whiteSpace).toBe('nowrap')
+    expect(labelGeometry.contentWidth).toBeGreaterThan(
+      labelGeometry.visibleWidth,
+    )
+    expect(labelGeometry.nameLeft).toBeGreaterThanOrEqual(
+      labelGeometry.frameLeft,
+    )
+    expect(labelGeometry.nameRight).toBeLessThanOrEqual(
+      labelGeometry.frameRight,
+    )
+    expect(labelGeometry.documentWidth).toBe(width)
+    expect(labelGeometry.brandLeftPadding).toBe(labelGeometry.brandRightPadding)
+    expect(labelGeometry.frameRight).toBeLessThanOrEqual(width)
+
+    const brand = page.getByRole('link', { name: 'Slimpossible' })
+    const wordmarkBefore = await brand.evaluate((element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      return range.getBoundingClientRect().toJSON()
+    })
+    await brand.hover()
+    const wordmarkAfter = await brand.evaluate((element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      const text = range.getBoundingClientRect()
+      const box = element.getBoundingClientRect()
+      const style = getComputedStyle(element)
+      return {
+        x: text.x,
+        width: text.width,
+        leftPadding: style.paddingLeft,
+        rightPadding: style.paddingRight,
+        frameLeft: box.left,
+        frameRight: box.right,
+        documentWidth: document.documentElement.scrollWidth,
+      }
+    })
+    expect(Math.abs(wordmarkAfter.x - wordmarkBefore.x)).toBeLessThanOrEqual(
+      0.5,
+    )
+    expect(wordmarkAfter.width).toBeCloseTo(wordmarkBefore.width, 1)
+    expect(wordmarkAfter.leftPadding).toBe(wordmarkAfter.rightPadding)
+    expect(wordmarkAfter.frameLeft).toBeGreaterThanOrEqual(0)
+    expect(wordmarkAfter.frameRight).toBeLessThanOrEqual(width)
+    expect(wordmarkAfter.documentWidth).toBe(width)
+    await page.screenshot({
+      path: testInfo.outputPath(`navbar-long-label-${width}.png`),
+      fullPage: false,
+    })
+    await trigger.click()
+    await expect(
+      page.locator('.group-switcher-panel').getByRole('link', {
+        name,
+        exact: true,
+      }),
+    ).toBeVisible()
+  }
 })

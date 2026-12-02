@@ -63,11 +63,11 @@ for (const viewport of viewports) {
     await chart.scrollIntoViewIfNeeded()
     await expect(
       chart.locator('circle[data-point-kind="recorded"][data-date]'),
-    ).toHaveCount(1)
+    ).toHaveCount(13)
     await expect(chart).toHaveAccessibleName(/13 saved weigh-ins/)
     await expect(
       chart.locator('circle[data-point-kind="weekly-summary"]'),
-    ).toHaveCount(12)
+    ).toHaveCount(0)
     const valueLabels = chart.locator('.chart-value')
     await expect(valueLabels).toHaveCount(2)
     expect(
@@ -297,7 +297,7 @@ for (const viewport of viewports) {
     )
     await point.dispatchEvent('pointerdown', { pointerType: 'touch' })
     const dailyTooltip = page.getByRole('tooltip')
-    await expect(dailyTooltip).toHaveText(exactDetail)
+    await expect(dailyTooltip).toHaveText(`Recorded — ${exactDetail}`)
     await expect(dailyTooltip).toHaveCSS('font-size', '8.5px')
     const dailyTooltipBox = (await dailyTooltip.boundingBox())!
     expect(dailyTooltipBox.height).toBeLessThanOrEqual(16)
@@ -383,10 +383,10 @@ for (const viewport of viewports) {
       .click()
     await expect(
       chart.locator('circle[data-point-kind="recorded"][data-date]'),
-    ).toHaveCount(1)
+    ).toHaveCount(2)
     await expect(
       chart.locator('circle[data-point-kind="weekly-summary"]'),
-    ).toHaveCount(1)
+    ).toHaveCount(0)
     expect(
       await valueLabels.evaluateAll((labels) =>
         labels
@@ -397,7 +397,7 @@ for (const viewport of viewports) {
     await rangeControls.getByRole('button', { name: 'Show all dates' }).click()
     await expect(
       chart.locator('circle[data-point-kind="recorded"][data-date]'),
-    ).toHaveCount(1)
+    ).toHaveCount(13)
 
     expect(
       await page.evaluate(
