@@ -98,19 +98,11 @@ describe('Group chart history', () => {
     expect(estimateCard).toHaveClass(
       'border',
       'border-dashed',
-      'border-slate-700',
-      'bg-slate-800',
+      'border-slate-500',
+      'bg-slate-50',
     )
     expect(estimateCard).toHaveTextContent('89.25 kg')
-    expect(
-      estimateCard?.querySelector(
-        '[aria-label="Change not available for estimated weight"]',
-      ),
-    ).toHaveTextContent('—')
-    expect(estimateCard?.querySelector('[title="89.25 kg"]')).toHaveClass(
-      'font-normal',
-      'text-slate-100',
-    )
+    expect(estimateCard).toHaveTextContent('Estimated89.25 kg')
     expect(estimateCard).not.toHaveTextContent('Record weight')
     const table = screen.getByRole('table', {
       name: 'Shared group weight history',
@@ -169,7 +161,7 @@ describe('Group chart history', () => {
         layout,
         card,
         value: card,
-        change: changeContainer.querySelector<HTMLElement>('span')!,
+        change: changeContainer,
         changeContainer,
       }
     }
@@ -182,33 +174,25 @@ describe('Group chart history', () => {
     expect(
       first.changeContainer.parentElement?.closest('[data-record-pair-layout]'),
     ).toBe(first.layout)
-    expect(first.pair).toHaveClass(
-      'rounded-xl',
-      'border',
-      'border-slate-700',
-      'bg-slate-800',
-    )
+    expect(first.pair).toHaveClass('w-full')
     expect(first.layout).toHaveClass('flex', 'flex-col')
     expect(first.change).toHaveClass('text-ink')
-    expect(first.changeContainer).toHaveClass('text-center')
+    expect(first.changeContainer).toHaveClass('text-ink')
 
     const loss = comparison('2026-09-02')
     expect(loss.value).toHaveClass('text-forest-800')
     expect(loss.change).toHaveTextContent('-0.75 kg')
     expect(loss.change).toHaveClass('text-forest-800')
-    expect(loss.changeContainer).toHaveClass('text-center')
 
     const gain = comparison('2026-09-03')
     expect(gain.value).toHaveClass('text-record-gain')
     expect(gain.change).toHaveTextContent('+1.25 kg')
     expect(gain.change).toHaveClass('text-record-gain')
-    expect(gain.changeContainer).toHaveClass('text-center')
 
     const unchanged = comparison('2026-09-04')
     expect(unchanged.value).toHaveClass('text-ink')
     expect(unchanged.change).toHaveTextContent('0 kg')
     expect(unchanged.change).toHaveClass('text-ink')
-    expect(unchanged.changeContainer).toHaveClass('text-center')
 
     const roundedZero = comparison('2026-09-05')
     expect(roundedZero.value).toHaveClass('text-ink')
@@ -259,7 +243,7 @@ describe('Group chart history', () => {
       ).toBeVisible()
     const dates = within(table)
       .getAllByRole('rowheader')
-      .map((header) => header.textContent?.trim())
+      .map((header) => header.getAttribute('aria-label'))
     expect(dates).toEqual(['2026-09-03', '2026-09-02', '2026-09-01'])
     expect(table).toHaveStyle({ minWidth: 'max(100%, 352px)' })
   })

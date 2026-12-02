@@ -42,6 +42,20 @@ const sharedChangeColor = (changeKg: number | null, records = false) =>
         : 'text-danger-800'
 const formatWeight = (value: number) =>
   new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value)
+const formatRecordDate = (date: string) => {
+  const parsed = new Date(`${date}T00:00:00Z`)
+  return {
+    day: parsed.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    }),
+    year: parsed.toLocaleDateString(undefined, {
+      year: 'numeric',
+      timeZone: 'UTC',
+    }),
+  }
+}
 
 export function GroupChartHistory({
   challengeId,
@@ -846,8 +860,27 @@ export function GroupChartHistory({
                                 aria-label={row.date}
                                 className={`sticky left-0 z-10 whitespace-nowrap bg-white py-1 font-medium ${view === 'records' ? 'px-1 text-[0.65rem]' : 'px-2'}`}
                               >
-                                <time dateTime={row.date} title={row.date}>
-                                  {row.date}
+                                <time
+                                  dateTime={row.date}
+                                  title={row.date}
+                                  className={
+                                    view === 'records'
+                                      ? 'flex flex-col leading-tight'
+                                      : undefined
+                                  }
+                                >
+                                  {view === 'records' ? (
+                                    <>
+                                      <span>
+                                        {formatRecordDate(row.date).day}
+                                      </span>
+                                      <span className="text-[0.65rem] text-ink-muted">
+                                        {formatRecordDate(row.date).year}
+                                      </span>
+                                    </>
+                                  ) : (
+                                    row.date
+                                  )}
                                 </time>
                               </th>
                               {row.cells.map((point, index) => (
@@ -856,18 +889,14 @@ export function GroupChartHistory({
                                   data-record-cell={
                                     view === 'records' ? '' : undefined
                                   }
-                                  className={`relative z-0 px-1 ${
-                                    view === 'records' && point
-                                      ? 'py-0.5'
-                                      : 'py-1'
-                                  }`}
+                                  className={`relative z-0 px-1 ${view === 'records' ? 'text-center' : ''} ${view === 'records' && point ? 'py-0.5' : 'py-1'}`}
                                 >
                                   {point ? (
                                     point.estimated ? (
                                       <div
                                         data-record-estimate=""
                                         data-estimate-date={point.date}
-                                        className={`record-estimate relative flex min-h-[46px] min-w-0 items-center justify-center gap-1 rounded-xl border border-dashed border-slate-700 bg-slate-800 p-0.5 text-center ${view === 'records' ? 'flex-col whitespace-normal' : 'whitespace-nowrap'}`}
+                                        className={`record-estimate relative flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-lg border border-dashed border-slate-500 bg-slate-50 p-1 text-center ${view === 'records' ? 'flex-col whitespace-normal' : 'whitespace-nowrap'}`}
                                       >
                                         <div
                                           data-record-estimate-value=""
@@ -876,23 +905,10 @@ export function GroupChartHistory({
                                           <span className="text-[10px] font-semibold tracking-wide text-slate-400">
                                             Estimated
                                           </span>
-                                          <WeightEntryCard
-                                            weightKg={point.weightKg}
-                                            className="record-estimate-weight !h-10 !min-w-0 !w-auto !justify-center !border-dashed !border-slate-700 !px-1 bg-slate-900"
-                                            valueClassName="font-normal text-slate-100"
-                                            valueSizeClassName="text-[11px]"
-                                            valueFontScale={68}
-                                          />
-                                        </div>
-                                        {view === 'records' ? (
-                                          <span
-                                            data-record-comparison
-                                            aria-label="Change not available for estimated weight"
-                                            className="text-[0.65rem] leading-tight text-ink-muted"
-                                          >
-                                            —
+                                          <span className="whitespace-nowrap text-[0.75rem] font-semibold text-slate-800">
+                                            {formatWeight(point.weightKg)} kg
                                           </span>
-                                        ) : null}
+                                        </div>
                                         {point.memberKey === ownMemberKey &&
                                         personalWorkspace.userId ===
                                           viewerId.toLowerCase() &&
@@ -931,7 +947,7 @@ export function GroupChartHistory({
                                         }
                                         className={
                                           view === 'records'
-                                            ? 'w-full rounded-xl border border-slate-700 bg-slate-800 p-0.5'
+                                            ? 'w-full'
                                             : 'contents'
                                         }
                                       >
@@ -945,23 +961,6 @@ export function GroupChartHistory({
                                               : 'contents'
                                           }
                                         >
-                                          {view === 'records' ? (
-                                            <div
-                                              data-record-comparison
-                                              className="flex min-h-5 min-w-0 items-center justify-center text-center text-[0.7rem] leading-tight pointer-coarse:min-h-6"
-                                            >
-                                              <span
-                                                className={`whitespace-nowrap ${sharedChangeColor(point.previousSharedChangeKg, true)}`}
-                                              >
-                                                {point.previousSharedChangeKg ===
-                                                null
-                                                  ? '—'
-                                                  : signed(
-                                                      point.previousSharedChangeKg,
-                                                    )}
-                                              </span>
-                                            </div>
-                                          ) : null}
                                           {view === 'records' &&
                                           point.memberKey === ownMemberKey &&
                                           personalWorkspace.userId ===
@@ -975,7 +974,7 @@ export function GroupChartHistory({
                                             <button
                                               type="button"
                                               aria-label={`Edit weight ${point.date} for ${series[index].label}`}
-                                              className="group/record-edit relative flex min-h-11 w-full min-w-0 flex-col items-center justify-center rounded-lg border border-slate-700 bg-slate-900 px-0.5 py-1 text-center focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-700"
+                                              className="group/record-edit relative flex min-h-11 w-full min-w-0 flex-col items-center justify-center px-0.5 py-1 text-center focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-700"
                                               onClick={() =>
                                                 setChartAction({
                                                   context,
@@ -1025,7 +1024,7 @@ export function GroupChartHistory({
                                               </span>
                                             </button>
                                           ) : view === 'records' ? (
-                                            <div className="flex min-h-11 w-full min-w-0 flex-col items-center justify-center rounded-lg border border-slate-700 bg-slate-900 px-0.5 py-1 text-center">
+                                            <div className="flex min-h-11 w-full min-w-0 flex-col items-center justify-center px-0.5 py-1 text-center">
                                               <span
                                                 data-record-value
                                                 title={`${point.weightKg} kg`}
@@ -1083,33 +1082,6 @@ export function GroupChartHistory({
                                               ) : null}
                                             </WeightEntryCard>
                                           )}
-                                          {view === 'records' &&
-                                          point.memberKey === ownMemberKey &&
-                                          personalWorkspace.userId ===
-                                            viewerId.toLowerCase() &&
-                                          personalWorkspace.persistence.mode ===
-                                            'remote' &&
-                                          personalWorkspace.personal.state ===
-                                            'ready' &&
-                                          personalWorkspace.contexts.state ===
-                                            'ready' ? (
-                                            <div className="flex justify-center">
-                                              <WeightEntryActions
-                                                key={`${personalWorkspace.ownerKey}:${challengeId}:${point.date}:delete`}
-                                                workspace={personalWorkspace}
-                                                date={point.date}
-                                                compact
-                                                memberLabel={
-                                                  series[index].label
-                                                }
-                                                recordsDeleteIcon
-                                                hideEdit
-                                                requiredSharedChallengeId={
-                                                  challengeId
-                                                }
-                                              />
-                                            </div>
-                                          ) : null}
                                         </div>
                                       </div>
                                     )
@@ -1171,6 +1143,11 @@ export function GroupChartHistory({
         scopeKey={`group-chart:${challengeId}:${viewerId}`}
         onClose={() => setChartAction(null)}
         onSaved={() => {
+          setChartAction(null)
+          personalWorkspace.refresh()
+          setLocalHistoryRefresh((version) => version + 1)
+        }}
+        onDeleted={() => {
           setChartAction(null)
           personalWorkspace.refresh()
           setLocalHistoryRefresh((version) => version + 1)
