@@ -179,11 +179,11 @@ export function GroupSwitcher({
             title={selected.name}
             className="group-switcher-name"
           >
-            {selected.name}
+            <span className="group-switcher-label">{selected.name}</span>
           </Link>
         ) : (
-          <Link to="/group" className="group-switcher-name">
-            Group
+          <Link to="/group" className="group-switcher-name" aria-label="Group">
+            <span className="group-switcher-label">Group</span>
           </Link>
         )}
         <button

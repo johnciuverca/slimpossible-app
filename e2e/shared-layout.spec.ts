@@ -146,14 +146,22 @@ for (const width of [1920, 1280, 390]) {
         exact: true,
       })
       await expect(brand).toHaveAttribute('href', '/dashboard')
-      const brandInset = await brand.evaluate((element) =>
-        Number.parseFloat(getComputedStyle(element).marginLeft),
-      )
+      const brandPadding = await brand.evaluate((element) => {
+        const style = getComputedStyle(element)
+        return {
+          left: style.paddingLeft,
+          right: style.paddingRight,
+          wordmarkInset:
+            Number.parseFloat(style.marginLeft) +
+            Number.parseFloat(style.paddingLeft),
+        }
+      })
+      expect(brandPadding.left).toBe(brandPadding.right)
       const expectedBrandInset =
         width <= 639
           ? Math.min(16, Math.max(12, width * 0.04))
           : Math.min(124, Math.max(16, width * 0.093))
-      expect(brandInset).toBeCloseTo(expectedBrandInset, 1)
+      expect(brandPadding.wordmarkInset).toBeCloseTo(expectedBrandInset, 1)
       const brandFontSize = await brand.evaluate((element) =>
         Number.parseFloat(getComputedStyle(element).fontSize),
       )
