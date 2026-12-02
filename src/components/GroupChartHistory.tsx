@@ -383,9 +383,6 @@ export function GroupChartHistory({
                     ? 'Group Records'
                     : 'Group chart and weigh-in history'}
             </h2>
-            {view === 'records' && !compactOverview ? (
-              <p className="group-records-unit">kg</p>
-            ) : null}
             {selectedKey ? (
               <p className="mt-2 font-semibold">
                 {series[0].label} · shared with this group only
@@ -809,15 +806,16 @@ export function GroupChartHistory({
                               : 'p-3 text-left font-semibold'
                           }
                         >
-                          Shared group weights by date and member. Estimates are
-                          labeled; a dash means no shared value is available.
+                          Shared weights in kilograms by date and member.
+                          Estimates are labeled; a dash means no shared value is
+                          available.
                         </caption>
                         <thead className="bg-stone-50">
                           <tr>
                             <th
                               scope="col"
                               aria-label="Recorded date"
-                              className={`sticky left-0 top-0 z-30 ${view === 'records' ? 'group-records-header-cell px-0.5 py-1' : 'bg-stone-50 px-2 py-2'}`}
+                              className={`sticky left-0 top-0 z-30 ${view === 'records' ? 'group-records-header-cell px-0.5 py-1 text-center' : 'bg-stone-50 px-2 py-2'}`}
                             >
                               Date
                             </th>
@@ -1009,11 +1007,11 @@ export function GroupChartHistory({
                                               </span>
                                               <span
                                                 aria-hidden="true"
-                                                className="pointer-events-none absolute right-0.5 top-0.5 text-forest-700"
+                                                className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-forest-700"
                                               >
                                                 <svg
-                                                  width="6"
-                                                  height="6"
+                                                  width="10"
+                                                  height="10"
                                                   viewBox="0 0 24 24"
                                                   fill="none"
                                                   stroke="currentColor"

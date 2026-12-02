@@ -756,13 +756,6 @@ body {
   line-height: 1.1;
   padding-left: 6px;
 }
-.group-records-unit {
-  margin-top: 0.125rem;
-  padding-left: 6px;
-  color: #a7b6c8;
-  font-size: 0.75rem;
-  line-height: 1.15;
-}
 .group-records-scroll {
   border-color: #40546b;
 }
@@ -789,6 +782,10 @@ body {
 .group-records-date {
   font-size: 12px;
   font-weight: 700;
+  text-align: center;
+}
+.group-records-date time {
+  align-items: center;
 }
 .group-records-date time > span:last-child {
   color: #a7b6c8;

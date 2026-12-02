@@ -2584,8 +2584,17 @@ for (const viewport of [
       viewport.width <= 600 ? 44 : 32,
     )
     await expect(edit.locator('svg')).toBeVisible()
-    expect((await edit.locator('svg').boundingBox())!.width).toBe(6)
-    expect((await edit.locator('svg').boundingBox())!.height).toBe(6)
+    const pencilBox = (await edit.locator('svg').boundingBox())!
+    const editButtonBox = (await edit.boundingBox())!
+    expect(pencilBox.width).toBe(10)
+    expect(pencilBox.height).toBe(10)
+    expect(
+      Math.abs(
+        pencilBox.y +
+          pencilBox.height / 2 -
+          (editButtonBox.y + editButtonBox.height / 2),
+      ),
+    ).toBeLessThan(1)
     await edit.focus()
     await expect(
       page.getByRole('list', { name: 'Your own shared group entries' }),
@@ -5376,6 +5385,7 @@ for (const viewport of [
       expect(
         comparisonFontSizes.every((size) => Number.parseFloat(size) >= 10),
       ).toBe(true)
+      await expect(page.locator('.group-records-unit')).toHaveCount(0)
       const densityMetrics = await table.evaluate((element) => {
         const heading = document.querySelector<HTMLElement>(
           '.group-records-heading',
@@ -5384,6 +5394,26 @@ for (const viewport of [
           'thead th [data-avatar-preset]',
         )!
         const firstRow = element.querySelector<HTMLElement>('tbody tr')!
+        const dateHeader = element.querySelector<HTMLElement>(
+          'thead th:first-child',
+        )!
+        const dateHeaderRange = document.createRange()
+        dateHeaderRange.selectNodeContents(dateHeader)
+        const dateHeaderTextBounds = dateHeaderRange.getBoundingClientRect()
+        const dateHeaderBounds = dateHeader.getBoundingClientRect()
+        const dateValueCenterOffsets = Array.from(
+          element.querySelectorAll<HTMLElement>(
+            'tbody th.group-records-date time span',
+          ),
+        ).map((datePart) => {
+          const dateBounds = datePart.getBoundingClientRect()
+          const cellBounds = datePart.closest('th')!.getBoundingClientRect()
+          return Math.abs(
+            dateBounds.left +
+              dateBounds.width / 2 -
+              (cellBounds.left + cellBounds.width / 2),
+          )
+        })
         const firstCell = element.querySelector<HTMLElement>(
           'tbody td[data-record-cell]',
         )!
@@ -5403,6 +5433,12 @@ for (const viewport of [
           heading: bounds(heading),
           avatar: bounds(firstHeaderAvatar),
           row: bounds(firstRow),
+          dateHeaderCenterOffset: Math.abs(
+            dateHeaderBounds.left +
+              dateHeaderBounds.width / 2 -
+              (dateHeaderTextBounds.left + dateHeaderTextBounds.width / 2),
+          ),
+          dateValueCenterOffsets,
           editTarget: firstEdit ? bounds(firstEdit) : bounds(firstCell),
           hasEditTarget: Boolean(firstEdit),
           pencil: pencil ? bounds(pencil) : null,
@@ -5424,9 +5460,13 @@ for (const viewport of [
         expect(densityMetrics.editTarget.height).toBeGreaterThanOrEqual(
           viewport.width <= 600 ? 44 : 32,
         )
+      expect(densityMetrics.dateHeaderCenterOffset).toBeLessThanOrEqual(2)
+      expect(
+        Math.max(...densityMetrics.dateValueCenterOffsets),
+      ).toBeLessThanOrEqual(2)
       if (densityMetrics.pencil) {
-        expect(densityMetrics.pencil.width).toBeLessThanOrEqual(7)
-        expect(densityMetrics.pencil.height).toBeLessThanOrEqual(7)
+        expect(densityMetrics.pencil.width).toBe(10)
+        expect(densityMetrics.pencil.height).toBe(10)
       }
       if (memberCount === 1 || memberCount === 4) {
         await page.screenshot({
