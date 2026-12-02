@@ -2584,6 +2584,8 @@ for (const viewport of [
       viewport.width <= 600 ? 44 : 32,
     )
     await expect(edit.locator('svg')).toBeVisible()
+    expect((await edit.locator('svg').boundingBox())!.width).toBe(6)
+    expect((await edit.locator('svg').boundingBox())!.height).toBe(6)
     await edit.focus()
     await expect(
       page.getByRole('list', { name: 'Your own shared group entries' }),
@@ -5355,7 +5357,7 @@ for (const viewport of [
           buttons.map((button) => getComputedStyle(button).fontSize),
         )
       expect(new Set(headerFontSizes)).toEqual(
-        new Set([viewport.width <= 600 ? '12px' : '19px']),
+        new Set([viewport.width <= 600 ? '12px' : '11px']),
       )
       const valueFontSizes = await table
         .locator('tbody td [data-record-value]')
@@ -5402,6 +5404,7 @@ for (const viewport of [
           avatar: bounds(firstHeaderAvatar),
           row: bounds(firstRow),
           editTarget: firstEdit ? bounds(firstEdit) : bounds(firstCell),
+          hasEditTarget: Boolean(firstEdit),
           pencil: pencil ? bounds(pencil) : null,
           dateFontSize: getComputedStyle(element.querySelector('tbody th')!)
             .fontSize,
@@ -5417,12 +5420,13 @@ for (const viewport of [
         body: JSON.stringify(densityMetrics, null, 2),
         contentType: 'application/json',
       })
-      expect(densityMetrics.editTarget.height).toBeGreaterThanOrEqual(
-        viewport.width <= 600 ? 44 : 32,
-      )
+      if (densityMetrics.hasEditTarget)
+        expect(densityMetrics.editTarget.height).toBeGreaterThanOrEqual(
+          viewport.width <= 600 ? 44 : 32,
+        )
       if (densityMetrics.pencil) {
-        expect(densityMetrics.pencil.width).toBeLessThanOrEqual(9)
-        expect(densityMetrics.pencil.height).toBeLessThanOrEqual(9)
+        expect(densityMetrics.pencil.width).toBeLessThanOrEqual(7)
+        expect(densityMetrics.pencil.height).toBeLessThanOrEqual(7)
       }
       if (memberCount === 1 || memberCount === 4) {
         await page.screenshot({
