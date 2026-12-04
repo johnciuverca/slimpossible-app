@@ -2019,6 +2019,7 @@ for (const width of [1280, 390]) {
     for (const suffix of [
       '',
       '&tab=overview',
+      '&tab=members',
       '&tab=progress',
       '#group-history',
       '&tab=records',
@@ -2028,12 +2029,21 @@ for (const width of [1280, 390]) {
       )
       await page.reload()
       const sections = page.getByRole('navigation', { name: 'Group sections' })
+      await expect(sections.getByRole('link')).toHaveText([
+        'Overview',
+        'Records',
+        'Progress',
+        'Charts',
+        'Weekly results',
+      ])
       const expectedSection =
-        suffix === '&tab=progress'
-          ? 'Charts'
-          : suffix === '#group-history' || suffix === '&tab=records'
-            ? 'Records'
-            : 'Overview'
+        suffix === '&tab=members'
+          ? 'Progress'
+          : suffix === '&tab=progress'
+            ? 'Charts'
+            : suffix === '#group-history' || suffix === '&tab=records'
+              ? 'Records'
+              : 'Overview'
       await expect(
         sections.getByRole('link', {
           name: expectedSection,
@@ -2047,7 +2057,7 @@ for (const width of [1280, 390]) {
         page.getByRole('heading', { name: 'Weekly result', exact: true }),
       ).toHaveCount(0)
       const members = sections.getByRole('link', {
-        name: 'Members',
+        name: 'Progress',
         exact: true,
       })
       await members.focus()
@@ -2079,7 +2089,7 @@ for (const width of [1280, 390]) {
         page.getByRole('tab', { name: 'All members', exact: true }),
       ).toHaveAttribute('aria-selected', 'true')
       await expect(
-        sections.getByRole('link', { name: 'Members' }),
+        sections.getByRole('link', { name: 'Progress' }),
       ).toHaveAttribute(
         'href',
         new RegExp(`challenge=${ownGroupId}.*tab=members`),
@@ -2726,7 +2736,7 @@ for (const viewport of [
 
     const memberNavigation = page
       .getByRole('navigation', { name: 'Group sections' })
-      .getByRole('link', { name: 'Members', exact: true })
+      .getByRole('link', { name: 'Progress', exact: true })
     await firstChartPoint.click()
     await expect(pointDetails).toBeVisible()
     await memberNavigation.click()
@@ -3592,7 +3602,7 @@ for (const viewport of [
 
     await page
       .getByRole('navigation', { name: 'Group sections' })
-      .getByRole('link', { name: 'Members', exact: true })
+      .getByRole('link', { name: 'Progress', exact: true })
       .click()
     await expect(
       page.locator('#group-progress [data-avatar-preset="female-03"]'),
@@ -3739,7 +3749,7 @@ for (const viewport of [
     )
     await page
       .getByRole('navigation', { name: 'Group sections' })
-      .getByRole('link', { name: 'Members', exact: true })
+      .getByRole('link', { name: 'Progress', exact: true })
       .click()
     await (await groupLink(page, 'Group · E2E authorized group')).click()
 
@@ -3801,7 +3811,7 @@ for (const viewport of [
     )
     await page
       .getByRole('navigation', { name: 'Group sections' })
-      .getByRole('link', { name: 'Members', exact: true })
+      .getByRole('link', { name: 'Progress', exact: true })
       .click()
     await (await groupLink(page, 'Group · E2E authorized group')).click()
 
@@ -3892,7 +3902,7 @@ for (const viewport of [
     )
     await page
       .getByRole('navigation', { name: 'Group sections' })
-      .getByRole('link', { name: 'Members', exact: true })
+      .getByRole('link', { name: 'Progress', exact: true })
       .click()
     await (await groupLink(page, 'Group · E2E authorized group')).click()
     await expect(
@@ -3939,7 +3949,7 @@ for (const viewport of [
     )
     await page
       .getByRole('navigation', { name: 'Group sections' })
-      .getByRole('link', { name: 'Members', exact: true })
+      .getByRole('link', { name: 'Progress', exact: true })
       .click()
     await (await groupLink(page, 'Group · E2E authorized group')).click()
     const oldMember = page.getByRole('heading', {
@@ -3976,7 +3986,7 @@ for (const viewport of [
     )
     await page
       .getByRole('navigation', { name: 'Group sections' })
-      .getByRole('link', { name: 'Members', exact: true })
+      .getByRole('link', { name: 'Progress', exact: true })
       .click()
     await (await groupLink(page, 'Group · E2E authorized group')).click()
     const firstGroup = page
@@ -4038,7 +4048,7 @@ for (const viewport of [
     )
     await page
       .getByRole('navigation', { name: 'Group sections' })
-      .getByRole('link', { name: 'Members', exact: true })
+      .getByRole('link', { name: 'Progress', exact: true })
       .click()
     await (await groupLink(page, 'Group · E2E authorized group')).click()
 
@@ -4299,7 +4309,7 @@ test('archived groups leave normal navigation and remain accessible as read-only
   ).toBeVisible()
   await page
     .getByRole('navigation', { name: 'Group sections' })
-    .getByRole('link', { name: 'Members', exact: true })
+    .getByRole('link', { name: 'Progress', exact: true })
     .click()
   await expect(
     page.getByRole('heading', { name: 'Member progress' }),
@@ -5441,7 +5451,7 @@ for (const viewport of [
   }
 }
 
-test('shows the challenge owner badge only in Members and fits on mobile', async ({
+test('shows the challenge owner badge only in Progress and fits on mobile', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 })
@@ -5461,7 +5471,7 @@ test('shows the challenge owner badge only in Members and fits on mobile', async
   )
 
   const sections = page.getByRole('navigation', { name: 'Group sections' })
-  await sections.getByRole('link', { name: 'Members', exact: true }).click()
+  await sections.getByRole('link', { name: 'Progress', exact: true }).click()
   await expect(
     page.getByRole('heading', { name: 'Member progress', exact: true }),
   ).toBeVisible()

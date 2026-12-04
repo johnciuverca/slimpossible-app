@@ -9,10 +9,10 @@ export const workspaceSections = {
   ],
   group: [
     { id: 'overview', label: 'Overview' },
-    { id: 'members', label: 'Members' },
-    { id: 'weekly-results', label: 'Weekly results' },
-    { id: 'charts', label: 'Charts' },
     { id: 'records', label: 'Records' },
+    { id: 'members', label: 'Progress' },
+    { id: 'charts', label: 'Charts' },
+    { id: 'weekly-results', label: 'Weekly results' },
   ],
 } as const
 

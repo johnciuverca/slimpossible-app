@@ -70,6 +70,27 @@ describe('AppLayout', () => {
     ).toHaveAttribute('aria-current', 'page')
   })
 
+  it('labels the member progress section Progress without changing its route', () => {
+    renderLayout(
+      '/group?challenge=private%2Fplan&source=invite&tab=members',
+      signedIn,
+    )
+
+    const sections = within(
+      screen.getByRole('navigation', { name: 'Group sections' }),
+    )
+    const progress = sections.getByRole('link', { name: 'Progress' })
+
+    expect(progress).toHaveAttribute('aria-current', 'page')
+    expect(progress).toHaveAttribute(
+      'href',
+      '/group?challenge=private%2Fplan&source=invite&tab=members',
+    )
+    expect(
+      sections.queryByRole('link', { name: 'Members' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('restores the selected section with Back/Forward and keeps group query state', async () => {
     const router = createMemoryRouter(
       [

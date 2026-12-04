@@ -1643,7 +1643,7 @@ describe('GroupDashboardPage', () => {
       screen.queryByText('Includes estimated weight'),
     ).not.toBeInTheDocument()
     expect(screen.getByText(/This award is locked/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: 'Members' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Progress' }))
     expect(
       document.querySelector(
         '#group-progress [data-avatar-preset="female-03"]',
