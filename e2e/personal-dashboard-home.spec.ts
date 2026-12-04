@@ -21,16 +21,13 @@ for (const width of [1280, 390]) {
     await expect(
       page.getByRole('tablist', { name: 'Dashboard views' }),
     ).toHaveCount(0)
+    const primaryNavigation = page.getByRole('navigation', {
+      name: 'Primary navigation',
+    })
+    await expect(primaryNavigation.getByRole('link')).toHaveCount(1)
     await expect(
-      page
-        .getByRole('navigation', { name: 'Primary navigation' })
-        .getByRole('link'),
-    ).toHaveCount(2)
-    await expect(
-      page
-        .getByRole('navigation', { name: 'Primary navigation' })
-        .getByRole('link', { name: 'Group', exact: true }),
-    ).toHaveAttribute('href', '/group')
+      primaryNavigation.getByRole('button', { name: 'Group', exact: true }),
+    ).toHaveAttribute('aria-expanded', 'false')
     await expect(
       page.getByRole('button', { name: /^Choose group/ }),
     ).toBeVisible()

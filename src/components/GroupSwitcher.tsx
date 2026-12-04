@@ -47,6 +47,13 @@ export function GroupSwitcher({
     lastAuthorizedGroup.accountId === accountId
       ? lastAuthorizedGroup.challenge
       : undefined)
+  const dashboardWithoutSelection = pathname === '/dashboard' && !selected
+  const nameOpensChooser =
+    dashboardWithoutSelection && (loading || (!error && groups.length > 1))
+  const onlyGroup =
+    dashboardWithoutSelection && !loading && !error && groups.length === 1
+      ? groups[0]
+      : undefined
   useEffect(() => {
     if (!routeSelectedId) return
     setRememberedId(routeSelectedId)
@@ -118,7 +125,7 @@ export function GroupSwitcher({
   }, [open])
   useEffect(() => {
     setOpen(false)
-  }, [pathname, search, hash, loading, error])
+  }, [pathname, search, hash, accountId])
   useEffect(() => {
     if (!open) return
     const outside = (e: PointerEvent) => {
@@ -181,8 +188,25 @@ export function GroupSwitcher({
           >
             <span className="group-switcher-label">{selected.name}</span>
           </Link>
+        ) : nameOpensChooser ? (
+          <button
+            type="button"
+            className="group-switcher-name"
+            aria-expanded={open}
+            aria-controls={open ? id : undefined}
+            onClick={() => setOpen(!open)}
+          >
+            <span className="group-switcher-label">Group</span>
+          </button>
         ) : (
-          <Link to="/group" className="group-switcher-name" aria-label="Group">
+          <Link
+            to={
+              onlyGroup
+                ? `/group?${new URLSearchParams({ challenge: onlyGroup.id, tab: 'overview' })}`
+                : '/group'
+            }
+            className="group-switcher-name"
+          >
             <span className="group-switcher-label">Group</span>
           </Link>
         )}
