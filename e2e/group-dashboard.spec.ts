@@ -2019,6 +2019,7 @@ for (const width of [1280, 390]) {
     for (const suffix of [
       '',
       '&tab=overview',
+      '&tab=members',
       '&tab=progress',
       '#group-history',
       '&tab=records',
@@ -2028,12 +2029,21 @@ for (const width of [1280, 390]) {
       )
       await page.reload()
       const sections = page.getByRole('navigation', { name: 'Group sections' })
+      await expect(sections.getByRole('link')).toHaveText([
+        'Overview',
+        'Records',
+        'Progress',
+        'Charts',
+        'Weekly results',
+      ])
       const expectedSection =
-        suffix === '&tab=progress'
-          ? 'Charts'
-          : suffix === '#group-history' || suffix === '&tab=records'
-            ? 'Records'
-            : 'Overview'
+        suffix === '&tab=members'
+          ? 'Progress'
+          : suffix === '&tab=progress'
+            ? 'Charts'
+            : suffix === '#group-history' || suffix === '&tab=records'
+              ? 'Records'
+              : 'Overview'
       await expect(
         sections.getByRole('link', {
           name: expectedSection,
