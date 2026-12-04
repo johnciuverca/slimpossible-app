@@ -245,7 +245,7 @@ describe('Group chart history', () => {
       .getAllByRole('rowheader')
       .map((header) => header.getAttribute('aria-label'))
     expect(dates).toEqual(['2026-09-03', '2026-09-02', '2026-09-01'])
-    expect(table).toHaveStyle({ minWidth: 'max(100%, 520px)' })
+    expect(table).toHaveStyle({ minWidth: 'max(100%, 352px)' })
   })
 
   it('lists challenge members, omits target references, and styles each trend with its series', async () => {

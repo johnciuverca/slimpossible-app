@@ -856,8 +856,7 @@ for (const layout of [
             valueCenterOffset: Math.abs(
               textBounds.left +
                 textBounds.width / 2 -
-                (cellBounds.left + (buttonBounds?.left ?? cellBounds.right)) /
-                  2,
+                (cellBounds.left + cellBounds.width / 2),
             ),
             contentCenterOffset: Math.abs(
               (valueBounds.top + comparisonBounds.bottom) / 2 -
@@ -872,11 +871,11 @@ for (const layout of [
                     width: buttonBounds.width,
                     height: buttonBounds.height,
                     rightInset: cellBounds.right - buttonBounds.right,
-                    leftEdge: buttonBounds.left,
                     centerY: buttonBounds.top + buttonBounds.height / 2,
                     cellCenterY: cellBounds.top + cellBounds.height / 2,
                     iconWidth: iconBounds.width,
                     iconHeight: iconBounds.height,
+                    iconCenterX: iconBounds.left + iconBounds.width / 2,
                     iconInsideTarget:
                       iconBounds.left >= buttonBounds.left &&
                       iconBounds.right <= buttonBounds.right &&
@@ -914,7 +913,7 @@ for (const layout of [
             layout.width <= 600 ? 46 : 34,
           )
           expect(box.button.iconInsideTarget).toBe(true)
-          expect(box.valueTextRight).toBeLessThanOrEqual(box.button.leftEdge)
+          expect(box.button.iconCenterX).toBeGreaterThan(box.valueTextRight)
           expect(box.button.rightInset).toBeLessThanOrEqual(3)
           expect(
             Math.abs(box.button.centerY - box.button.cellCenterY),

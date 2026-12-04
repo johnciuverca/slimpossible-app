@@ -779,7 +779,7 @@ export function GroupChartHistory({
                         className={`group-history-table table-fixed border-collapse text-left text-xs ${view === 'records' ? 'group-records-table' : ''}`}
                         style={{
                           width: '100%',
-                          minWidth: `max(100%, ${view === 'records' ? 72 + series.length * 112 : 120 + series.length * 236}px)`,
+                          minWidth: `max(100%, ${view === 'records' ? 72 + series.length * 70 : 120 + series.length * 236}px)`,
                         }}
                       >
                         <colgroup>
@@ -984,11 +984,11 @@ export function GroupChartHistory({
                                             'ready' &&
                                           personalWorkspace.contexts.state ===
                                             'ready' ? (
-                                            <div className="group-records-edit-cell relative grid min-h-5 w-full min-w-0 grid-cols-[minmax(0,1fr)_32px] grid-rows-[auto_auto] items-center px-0.25 py-0.25 text-center">
+                                            <div className="group-records-edit-cell relative flex min-h-5 w-full min-w-0 flex-col items-center justify-center px-0.25 py-0.25 text-center">
                                               <span
                                                 data-record-value
                                                 title={`${point.weightKg} kg`}
-                                                className={`col-start-1 row-start-1 inline-flex w-full max-w-full items-baseline justify-center gap-0.25 whitespace-nowrap text-[11px] font-bold tabular-nums md:text-xs ${sharedChangeColor(point.previousSharedChangeKg, true)}`}
+                                                className={`relative z-10 inline-flex max-w-full items-baseline justify-center gap-0.25 whitespace-nowrap text-[11px] font-bold tabular-nums md:text-xs ${sharedChangeColor(point.previousSharedChangeKg, true)}`}
                                               >
                                                 {formatWeight(point.weightKg)}{' '}
                                                 kg
@@ -997,7 +997,7 @@ export function GroupChartHistory({
                                                 type="button"
                                                 aria-label={`Edit weight ${point.date} for ${series[index].label}`}
                                                 title="Edit this weight"
-                                                className="group-record-edit-button col-start-2 row-span-2 row-start-1 z-10 flex h-8 w-8 items-center justify-center p-0 text-forest-700 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-700"
+                                                className="group-record-edit-button absolute right-0 top-1/2 z-0 flex -translate-y-1/2 items-center justify-end pr-0 text-forest-700 focus-visible:z-20 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-700"
                                                 onClick={() =>
                                                   setChartAction({
                                                     context,
@@ -1010,6 +1010,7 @@ export function GroupChartHistory({
                                                 <svg
                                                   width="16"
                                                   height="16"
+                                                  className="absolute right-0"
                                                   viewBox="0 0 24 24"
                                                   fill="none"
                                                   stroke="currentColor"
@@ -1023,7 +1024,7 @@ export function GroupChartHistory({
                                               </button>
                                               <span
                                                 data-record-comparison
-                                                className={`col-start-1 row-start-2 w-full text-center text-[10px] font-semibold leading-tight md:text-[11px] ${point.previousSharedChangeKg === null ? 'text-ink-muted' : sharedChangeColor(point.previousSharedChangeKg, true)}`}
+                                                className={`relative z-10 text-[10px] font-semibold leading-tight md:text-[11px] ${point.previousSharedChangeKg === null ? 'text-ink-muted' : sharedChangeColor(point.previousSharedChangeKg, true)}`}
                                               >
                                                 {point.previousSharedChangeKg ===
                                                 null
