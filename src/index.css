@@ -800,7 +800,7 @@ body {
   font-weight: 700;
   font-size: 11px;
 }
-.group-records-edit-button {
+.group-record-edit-button {
   width: 32px;
   height: 32px;
 }
@@ -825,6 +825,12 @@ body {
 .group-history-table.group-records-table
   .group-records-estimate
   [data-record-estimate-value] {
+  position: static;
+  transform: none;
+}
+.group-history-table.group-records-table
+  .group-records-estimate
+  > [data-record-actions] {
   position: static;
   transform: none;
 }

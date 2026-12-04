@@ -780,7 +780,7 @@ for (const layout of [
   { label: 'mobile', width: 390, hasTouch: false },
   { label: 'coarse pointer', width: 390, hasTouch: true },
 ]) {
-  test(`centered read-only labels and equal editable icon gaps on ${layout.label}`, async ({
+  test(`Group Records values and pencil actions work on ${layout.label}`, async ({
     browser,
   }) => {
     const context = await browser.newContext({
@@ -804,13 +804,18 @@ for (const layout of [
       await expect(
         matrix.getByRole('button', { name: /^Edit weight/ }),
       ).toHaveCount(2)
-      const cards = matrix.locator('tbody td .record-weight-box')
-      await expect(cards).toHaveCount(9)
-      expect(
-        (await matrix
-          .getByRole('columnheader', { name: 'Recorded date' })
-          .boundingBox())!.width,
-      ).toBe(120)
+      const values = matrix.locator(
+        'tbody td[data-record-cell] [data-record-value]',
+      )
+      await expect(values).toHaveCount(9)
+      const dateHeader = matrix.getByRole('columnheader', {
+        name: 'Recorded date',
+      })
+      const tableWidth = (await matrix.boundingBox())!.width
+      expect((await dateHeader.boundingBox())!.width).toBeCloseTo(
+        tableWidth * 0.18,
+        0,
+      )
       const memberColumnWidths = await matrix
         .getByRole('columnheader')
         .evaluateAll((headers) =>
@@ -824,296 +829,182 @@ for (const layout of [
       await expect(
         matrix.getByRole('rowheader', { name: '2026-09-22' }).locator('time'),
       ).toHaveAttribute('title', '2026-09-22')
-      const boxes = await cards.evaluateAll((elements) =>
-        elements.map((card) => {
-          const bounds = card.getBoundingClientRect()
-          const value = card.querySelector('[data-record-value]')!
-          const number = value.querySelector('[data-weight-value]')!
+      const boxes = await values.evaluateAll((elements) =>
+        elements.map((value) => {
+          const cell = value.closest('td')!
+          const cellBounds = cell.getBoundingClientRect()
           const valueBounds = value.getBoundingClientRect()
-          const visibleValueParts = Array.from(value.children).filter(
-            (child) => !child.classList.contains('sr-only'),
+          const textRange = document.createRange()
+          textRange.selectNodeContents(value)
+          const textBounds = textRange.getBoundingClientRect()
+          const comparison = cell.querySelector<HTMLElement>(
+            '[data-record-comparison]',
+          )!
+          const comparisonBounds = comparison.getBoundingClientRect()
+          const button = cell.querySelector<HTMLButtonElement>(
+            '.group-record-edit-button',
           )
-          const visibleValueRects = visibleValueParts.map((part) => {
-            const range = document.createRange()
-            range.selectNodeContents(part)
-            return range.getBoundingClientRect()
-          })
-          const visibleValueLeft = Math.min(
-            ...visibleValueRects.map((rect) => rect.left),
-          )
-          const visibleValueRight = Math.max(
-            ...visibleValueRects.map((rect) => rect.right),
-          )
-          const buttons = Array.from(card.querySelectorAll('button')).map(
-            (button) => {
-              const box = button.getBoundingClientRect()
-              const icon = button.querySelector('svg')!.getBoundingClientRect()
-              return {
-                offset: box.x - bounds.x,
-                left: box.left,
-                width: box.width,
-                height: box.height,
-                center: box.y + box.height / 2,
-                iconLeft: icon.left,
-                iconRight: icon.right,
-                iconInsideTarget:
-                  icon.left >= box.left && icon.right <= box.right,
-              }
-            },
-          )
-          const primaryTop = Math.min(
-            ...visibleValueRects.map((rect) => rect.top),
-            ...buttons.map((button) => button.center - button.height / 2),
-          )
-          const primaryBottom = Math.max(
-            ...visibleValueRects.map((rect) => rect.bottom),
-            ...buttons.map((button) => button.center + button.height / 2),
-          )
+          const buttonBounds = button?.getBoundingClientRect()
+          const iconBounds = button
+            ?.querySelector('svg')
+            ?.getBoundingClientRect()
           return {
-            width: bounds.width,
-            layoutWidth: card.parentElement!.getBoundingClientRect().width,
-            comparisonWidth: card
-              .parentElement!.querySelector('[data-record-comparison]')!
-              .getBoundingClientRect().width,
-            withinLayout:
-              bounds.left >=
-                card.parentElement!.getBoundingClientRect().left - 1 &&
-              bounds.right <=
-                card.parentElement!.getBoundingClientRect().right + 1,
-            height: bounds.height,
-            value: value.textContent,
-            fits: value.scrollWidth <= value.clientWidth,
-            center: valueBounds.y + valueBounds.height / 2,
-            valueWidth: valueBounds.width,
-            valueLeft: valueBounds.left,
-            valueRight: valueBounds.right,
-            centerX: valueBounds.left + valueBounds.width / 2,
-            visibleValueCenterX: (visibleValueLeft + visibleValueRight) / 2,
-            containerCenterX: bounds.left + bounds.width / 2,
-            primaryCenterY: (primaryTop + primaryBottom) / 2,
-            containerCenterY: bounds.top + bounds.height / 2,
-            inlineControls: (() => {
-              const actions = card.querySelector('[data-record-actions]')
-              return actions
-                ? getComputedStyle(actions).position === 'absolute'
-                : false
-            })(),
-            valueBottom: valueBounds.bottom,
-            recordRowHeight: card.closest('tr')!.getBoundingClientRect().height,
-            leftPadding: valueBounds.left - bounds.left,
-            rightPadding: bounds.right - valueBounds.right,
-            unitRight: value.lastElementChild!.getBoundingClientRect().right,
-            numberFontSize: getComputedStyle(number).fontSize,
-            numberLength: number.textContent!.length,
-            numberWidth: number.getBoundingClientRect().width,
-            numberFits: number.scrollWidth <= number.clientWidth,
-            unitOffset:
-              value.lastElementChild!.getBoundingClientRect().x - bounds.x,
-            numberAlign: getComputedStyle(number).textAlign,
-            childCount: card.children.length,
-            buttons,
+            title: value.getAttribute('title'),
+            text: value.textContent?.replace(/\s+/g, ' ').trim(),
+            valueFits: value.scrollWidth <= value.clientWidth,
+            valueTextRight: textBounds.right,
+            valueCenterOffset: Math.abs(
+              textBounds.left +
+                textBounds.width / 2 -
+                (cellBounds.left + (buttonBounds?.left ?? cellBounds.right)) /
+                  2,
+            ),
+            contentCenterOffset: Math.abs(
+              (valueBounds.top + comparisonBounds.bottom) / 2 -
+                (cellBounds.top + cellBounds.height / 2),
+            ),
+            isInsideButton: value.closest('button') !== null,
+            rowHeight: cell.closest('tr')!.getBoundingClientRect().height,
+            button:
+              button && buttonBounds && iconBounds
+                ? {
+                    name: button.getAttribute('aria-label'),
+                    width: buttonBounds.width,
+                    height: buttonBounds.height,
+                    rightInset: cellBounds.right - buttonBounds.right,
+                    leftEdge: buttonBounds.left,
+                    centerY: buttonBounds.top + buttonBounds.height / 2,
+                    cellCenterY: cellBounds.top + cellBounds.height / 2,
+                    iconWidth: iconBounds.width,
+                    iconHeight: iconBounds.height,
+                    iconInsideTarget:
+                      iconBounds.left >= buttonBounds.left &&
+                      iconBounds.right <= buttonBounds.right &&
+                      iconBounds.top >= buttonBounds.top &&
+                      iconBounds.bottom <= buttonBounds.bottom,
+                  }
+                : null,
           }
         }),
       )
-      expect(boxes.map((box) => box.value)).toEqual(
+      expect(boxes.map((box) => box.text)).toEqual(
         expect.arrayContaining([
-          '9.00 kg',
-          '95.10 kg',
+          '9 kg',
+          '95.1 kg',
           '105.25 kg',
           '99.95 kg',
-          '1000.50 kg',
+          '1,000.5 kg',
         ]),
       )
+      expect(boxes.every((box) => box.title?.endsWith(' kg'))).toBe(true)
+      expect(boxes.every((box) => !box.isInsideButton)).toBe(true)
+      expect(boxes.every((box) => box.valueFits)).toBe(true)
       for (const box of boxes) {
-        expect(box.width).toBeGreaterThanOrEqual(124)
-        expect(box.width).toBeGreaterThan(box.comparisonWidth)
-        expect(box.width).toBeLessThan(box.layoutWidth)
-        expect(box.withinLayout).toBe(true)
-        if (box.numberLength <= 6) {
-          expect(box.numberFontSize).toBe('18px')
-        } else {
-          expect(
-            Number.parseFloat(box.numberFontSize) * box.numberLength,
-          ).toBeCloseTo(126, 1)
-        }
-        if (!box.buttons.length) {
-          expect(box.childCount).toBe(2)
-          expect(box.height).toBeLessThanOrEqual(layout.hasTouch ? 46 : 42)
-        }
-        expect(box.height).toBeGreaterThanOrEqual(layout.hasTouch ? 44 : 40)
-        expect(
-          Math.abs(box.primaryCenterY - box.containerCenterY),
-        ).toBeLessThanOrEqual(2)
-        if (box.buttons.length) {
-          expect(box.centerX).toBeCloseTo(box.containerCenterX, 1)
-          expect(
-            Math.abs(box.visibleValueCenterX - box.containerCenterX),
-          ).toBeLessThanOrEqual(2)
-          expect(box.numberWidth).toBeGreaterThan(35)
-          expect(box.valueWidth).toBeGreaterThan(box.numberWidth)
-          expect(
-            box.buttons[1].offset + box.buttons[1].width,
-          ).toBeLessThanOrEqual(box.width)
-          expect(box.buttons[0].center).toBeCloseTo(box.buttons[1].center, 1)
-          if (box.inlineControls) {
-            expect(box.height).toBeLessThanOrEqual(layout.hasTouch ? 48 : 44)
-            expect(box.buttons[0].center).toBeCloseTo(box.center, 1)
-            expect(box.valueRight).toBeLessThanOrEqual(box.buttons[0].left + 1)
-          } else {
-            expect(box.height).toBeGreaterThanOrEqual(layout.hasTouch ? 72 : 60)
-            expect(box.height).toBeLessThanOrEqual(
-              layout.width >= 500 ? 66 : 76,
-            )
-            expect(box.buttons[0].center).toBeGreaterThan(box.valueBottom)
-          }
-        }
-        expect(box.numberFits).toBe(true)
-        expect(box.numberAlign).toBe('center')
-        expect(box.fits, `${box.value} fits the centered value area`).toBe(true)
-        for (const button of box.buttons) {
-          expect(button.iconInsideTarget).toBe(true)
-          expect(button.width).toBe(layout.hasTouch ? 44 : 32)
-          expect(button.height).toBeGreaterThanOrEqual(
-            layout.hasTouch ? 44 : 32,
+        expect(box.valueCenterOffset).toBeLessThanOrEqual(2)
+        expect(box.contentCenterOffset).toBeLessThanOrEqual(3)
+        if (box.button) {
+          expect(box.button.name).toMatch(
+            /^Edit weight 2026-09-2[02] for Ava \(member 1\)$/,
           )
+          expect(box.button.width).toBe(layout.width <= 600 ? 44 : 32)
+          expect(box.button.height).toBeGreaterThanOrEqual(
+            layout.width <= 600 ? 44 : 32,
+          )
+          expect(box.button.height).toBeLessThanOrEqual(
+            layout.width <= 600 ? 46 : 34,
+          )
+          expect(box.button.iconInsideTarget).toBe(true)
+          expect(box.valueTextRight).toBeLessThanOrEqual(box.button.leftEdge)
+          expect(box.button.rightInset).toBeLessThanOrEqual(3)
+          expect(
+            Math.abs(box.button.centerY - box.button.cellCenterY),
+          ).toBeLessThanOrEqual(2)
         }
       }
-      const own = boxes.filter((box) => box.buttons.length > 0)
+      const own = boxes.filter((box) => box.button)
       expect(own).toHaveLength(2)
-      expect(
-        Math.max(...own.map((box) => box.recordRowHeight)),
-      ).toBeLessThanOrEqual(layout.width >= 500 ? 75 : 86)
-      const estimated = matrix
-        .locator('[data-record-estimate]:has([data-record-actions] button)')
-        .first()
-      const estimateGeometry = await estimated.evaluate((element) => {
-        const card = element.getBoundingClientRect()
-        const value = element
-          .querySelector('[data-record-estimate-value]')!
-          .getBoundingClientRect()
-        const valueElement = element.querySelector(
-          '[data-record-estimate-value]',
+      expect(boxes.filter((box) => !box.button)).toHaveLength(7)
+      expect(Math.max(...own.map((box) => box.rowHeight))).toBeLessThanOrEqual(
+        layout.width <= 600 ? 52 : 48,
+      )
+      const edit = matrix.getByRole('button', {
+        name: /^Edit weight 2026-09-22 for Ava /,
+      })
+      const editedValue = edit
+        .locator('xpath=ancestor::td')
+        .locator('[data-record-value]')
+      await editedValue.click()
+      await expect(
+        page.getByRole('dialog', { name: 'Edit weight', exact: true }),
+      ).toHaveCount(0)
+      await edit.locator('svg').click()
+      const editDialog = page.getByRole('dialog', {
+        name: 'Edit weight',
+        exact: true,
+      })
+      await expect(editDialog.getByLabel('Weight in kg')).toHaveValue('95.1')
+      await expect(
+        editDialog.getByRole('button', { name: 'Delete' }),
+      ).toBeVisible()
+      await page.keyboard.press('Escape')
+      const estimate = matrix.locator('[data-record-estimate]').filter({
+        has: page.getByRole('button', { name: /^Record estimated weight/ }),
+      })
+      await expect(estimate).toHaveCount(1)
+      await expect(
+        estimate.locator('[data-record-estimate-value]'),
+      ).toContainText('Estimated')
+      await expect(
+        estimate.locator('[data-record-estimate-value] span').last(),
+      ).toContainText('kg')
+      await expect(
+        estimate.getByRole('button', { name: /^Record estimated weight/ }),
+      ).toBeVisible()
+      const estimateGeometry = await estimate.evaluate((element) => {
+        const bounds = element.getBoundingClientRect()
+        const value = element.querySelector('[data-record-estimate-value]')!
+        const valueBounds = value.getBoundingClientRect()
+        const valueStyle = getComputedStyle(value)
+        const button = element.querySelector<HTMLButtonElement>(
+          '[data-record-actions] button',
         )!
-        const valueParts = Array.from(valueElement.children).map((part) => {
-          const range = document.createRange()
-          range.selectNodeContents(part)
-          return range.getBoundingClientRect()
-        })
-        const label = element
-          .querySelector('[data-record-estimate-value] span')!
-          .getBoundingClientRect()
-        const weight = element
-          .querySelector(
-            '[data-record-estimate-value] .record-estimate-weight',
-          )!
-          .getBoundingClientRect()
-        const actions = element
-          .querySelector('[data-record-actions]')!
-          .getBoundingClientRect()
-        const button = element.querySelector('button')!.getBoundingClientRect()
-        const row = element.closest('tr')!.getBoundingClientRect()
+        const buttonBounds = button.getBoundingClientRect()
         return {
-          cardHeight: card.height,
-          rowHeight: row.height,
-          cardCenterX: card.left + card.width / 2,
-          valueCenterX: value.left + value.width / 2,
-          valueTop: value.top,
-          valueBottom: value.bottom,
-          actionsCenterX: actions.left + actions.width / 2,
-          buttonRightInset: card.right - button.right,
-          buttonCenterX: button.left + button.width / 2,
-          buttonHeight: button.height,
-          buttonLeft: button.left,
-          buttonRight: button.right,
-          valueLeft: Math.min(...valueParts.map((rect) => rect.left)),
-          valueRight: Math.max(...valueParts.map((rect) => rect.right)),
-          cardLeft: card.left,
-          cardRight: card.right,
-          labelCenterY: label.top + label.height / 2,
-          weightCenterY: weight.top + weight.height / 2,
-          labelRight: label.right,
-          weightLeft: weight.left,
-          rowTop: row.top,
-          rowBottom: row.bottom,
-          actualRowHeights: Array.from(
-            document.querySelectorAll(
-              '.group-history-table .record-weight-box',
-            ),
-          )
-            .filter((card) => card.querySelectorAll('button').length > 0)
-            .map((card) => card.closest('tr')!.getBoundingClientRect().height),
+          centerOffset: Math.abs(
+            valueBounds.left +
+              valueBounds.width / 2 -
+              (bounds.left + bounds.width / 2),
+          ),
+          valueDirection: valueStyle.flexDirection,
+          buttonHeight: buttonBounds.height,
+          buttonInsideValue: value.contains(button),
+          buttonBelowValue: buttonBounds.top >= valueBounds.bottom,
         }
       })
-      expect(estimateGeometry.valueCenterX).toBeCloseTo(
-        estimateGeometry.cardCenterX,
-        0,
-      )
-      expect(estimateGeometry.buttonCenterX).toBeCloseTo(
-        estimateGeometry.actionsCenterX,
-        1,
-      )
-      expect(estimateGeometry.valueTop).toBeGreaterThanOrEqual(
-        estimateGeometry.rowTop,
-      )
-      expect(estimateGeometry.valueBottom).toBeLessThanOrEqual(
-        estimateGeometry.rowBottom,
-      )
+      expect(estimateGeometry.centerOffset).toBeLessThanOrEqual(2)
+      expect(estimateGeometry.valueDirection).toBe('column')
       expect(estimateGeometry.buttonHeight).toBeGreaterThanOrEqual(
-        layout.hasTouch ? 44 : 32,
+        layout.width <= 600 ? 44 : 32,
       )
-      expect(estimateGeometry.actualRowHeights.length).toBeGreaterThan(0)
-      expect(
-        Math.min(
-          ...estimateGeometry.actualRowHeights.map((height) =>
-            Math.abs(height - estimateGeometry.rowHeight),
-          ),
-        ),
-      ).toBeLessThanOrEqual(1)
-      expect(estimateGeometry.labelCenterY).toBeCloseTo(
-        estimateGeometry.weightCenterY,
-        1,
-      )
-      expect(estimateGeometry.labelRight).toBeLessThanOrEqual(
-        estimateGeometry.weightLeft,
-      )
-      expect(estimateGeometry.buttonLeft).toBeGreaterThanOrEqual(
-        estimateGeometry.valueRight,
-        JSON.stringify(estimateGeometry),
-      )
-      expect(estimateGeometry.buttonRight).toBeLessThanOrEqual(
-        estimateGeometry.cardRight,
-      )
-      expect(estimateGeometry.buttonRightInset).toBeCloseTo(3, 0)
-      for (const box of own)
-        expect(
-          box.buttons[1].offset - box.buttons[0].offset - box.buttons[0].width,
-        ).toBe(0)
-      expect(own[0].buttons.map((button) => button.offset)).toEqual(
-        own[1].buttons.map((button) => button.offset),
-      )
-      expect(boxes.filter((box) => box.buttons.length === 0)).toHaveLength(7)
-      expect(
-        Math.max(...boxes.map((box) => box.width)) -
-          Math.min(...boxes.map((box) => box.width)),
-      ).toBeLessThan(1)
+      expect(estimateGeometry.buttonInsideValue).toBe(false)
+      expect(estimateGeometry.buttonBelowValue).toBe(true)
       const scroll = page.getByRole('region', {
         name: 'Scrollable shared group weights',
       })
       await scroll.scrollIntoViewIfNeeded()
       await scroll.screenshot({
-        path: test.info().outputPath('expanded-weight-cards.png'),
+        path: test.info().outputPath('group-records-grid.png'),
       })
-      if (layout.width >= 500)
-        await scroll.evaluate((element) => {
-          element.style.maxWidth = '700px'
-        })
+      await scroll.evaluate((element) => {
+        element.style.maxWidth = '320px'
+      })
       expect(
         await scroll.evaluate(
           (element) => element.scrollWidth > element.clientWidth,
         ),
       ).toBe(true)
       await scroll.evaluate((element) => {
-        element.scrollLeft = 180
+        element.scrollLeft = 30
       })
       await expect
         .poll(() => scroll.evaluate((element) => element.scrollLeft))
@@ -1137,15 +1028,21 @@ for (const layout of [
           )
         }),
       ).toBe(true)
-      expect(
-        await date.evaluate(
-          (element) => getComputedStyle(element).backgroundColor,
-        ),
-      ).toBe('rgb(17, 28, 40)')
+      const dateBackground = await date.evaluate(
+        (element) => getComputedStyle(element).backgroundColor,
+      )
+      expect(dateBackground).not.toBe('rgba(0, 0, 0, 0)')
       expect(
         await date.evaluate((element) => getComputedStyle(element).color),
       ).toBe('rgb(241, 246, 250)')
       const corner = matrix.getByRole('columnheader', { name: 'Recorded date' })
+      await expect
+        .poll(() =>
+          corner.evaluate(
+            (element) => getComputedStyle(element).backgroundColor,
+          ),
+        )
+        .toBe(dateBackground)
       expect(
         await corner.evaluate((element) => {
           const box = element.getBoundingClientRect()
