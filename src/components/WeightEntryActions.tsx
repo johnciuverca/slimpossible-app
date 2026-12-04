@@ -13,6 +13,7 @@ export function WeightEntryActions({
   memberLabel,
   requiredSharedChallengeId,
   recordsDeleteIcon = false,
+  hideEdit = false,
 }: {
   workspace: PersonalWorkspace
   date: string
@@ -20,6 +21,7 @@ export function WeightEntryActions({
   memberLabel?: string
   requiredSharedChallengeId?: string
   recordsDeleteIcon?: boolean
+  hideEdit?: boolean
 }) {
   const [selection, setSelection] = useState<{
     key: string
@@ -50,39 +52,41 @@ export function WeightEntryActions({
             : 'flex flex-wrap gap-2'
         }
       >
-        <Button
-          variant={compact ? 'ghost' : 'secondary'}
-          className={
-            compact
-              ? 'h-9 w-8 shrink-0 p-0! text-forest-800! sm:h-8 pointer-coarse:h-11 pointer-coarse:w-11'
-              : undefined
-          }
-          aria-label={`Edit weight ${date}${memberLabel ? ` for ${memberLabel}` : ''}`}
-          onClick={() =>
-            setSelection({ key: workspace.ownerKey, action: 'edit' })
-          }
-        >
-          {compact ? (
-            // Offset by one quarter of the unused target width so the two
-            // visible gaps match, without moving or overlapping hit areas.
-            <svg
-              className="translate-x-[4.5px] pointer-coarse:translate-x-[7.5px]"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="m16 3 5 5-12 12-6 1 1-6Z" />
-              <path d="m14 5 5 5" />
-            </svg>
-          ) : (
-            'Edit'
-          )}
-        </Button>
+        {!hideEdit ? (
+          <Button
+            variant={compact ? 'ghost' : 'secondary'}
+            className={
+              compact
+                ? 'h-9 w-8 shrink-0 p-0! text-forest-800! sm:h-8 pointer-coarse:h-11 pointer-coarse:w-11'
+                : undefined
+            }
+            aria-label={`Edit weight ${date}${memberLabel ? ` for ${memberLabel}` : ''}`}
+            onClick={() =>
+              setSelection({ key: workspace.ownerKey, action: 'edit' })
+            }
+          >
+            {compact ? (
+              // Offset by one quarter of the unused target width so the two
+              // visible gaps match, without moving or overlapping hit areas.
+              <svg
+                className="translate-x-[4.5px] pointer-coarse:translate-x-[7.5px]"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="m16 3 5 5-12 12-6 1 1-6Z" />
+                <path d="m14 5 5 5" />
+              </svg>
+            ) : (
+              'Edit'
+            )}
+          </Button>
+        ) : null}
         <Button
           variant={compact ? 'ghost' : 'secondary'}
           className={

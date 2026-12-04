@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from './ui'
+import { DeleteWeightDialog } from './DeleteWeightDialog'
 import { UnsavedChangesDialog } from './UnsavedChangesDialog'
 import { focusAfterWeightMutation, trapDialogFocus } from './dialogFocus'
 import { useUnsavedNavigation } from './navigationSafety'
@@ -72,6 +73,7 @@ export function RecordWeightDialog({
   onDuplicateDate,
   onClose,
   onSaved,
+  onDeleted,
 }: {
   workspace: PersonalWorkspace
   entry?: PersonalWeighIn
@@ -81,6 +83,7 @@ export function RecordWeightDialog({
   onDuplicateDate?: (date: string) => void
   onClose: () => void
   onSaved: () => void
+  onDeleted?: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLElement | null>(null)
@@ -113,6 +116,7 @@ export function RecordWeightDialog({
   >({})
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const initial = useRef(JSON.stringify(values))
   const sharingInitialized = useRef(workspace.contexts.state !== 'loading')
   useEffect(() => {
@@ -440,7 +444,31 @@ export function RecordWeightDialog({
             {error}
           </p>
         ) : null}
+        {entry && onDeleted ? (
+          <div className="mt-3 flex justify-end">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={saving}
+              onClick={() => setConfirmDelete(true)}
+            >
+              Delete
+            </Button>
+          </div>
+        ) : null}
       </dialog>
+      {confirmDelete && entry && onDeleted ? (
+        <DeleteWeightDialog
+          workspace={workspace}
+          entry={entry}
+          onClose={() => setConfirmDelete(false)}
+          onDeleted={() => {
+            setConfirmDelete(false)
+            dismiss()
+            onDeleted()
+          }}
+        />
+      ) : null}
       {confirmDiscard ? (
         <UnsavedChangesDialog
           onStay={() => setConfirmDiscard(false)}

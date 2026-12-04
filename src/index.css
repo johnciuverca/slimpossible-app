@@ -742,6 +742,165 @@ body {
 .group-history-table tbody tr:nth-child(even) th {
   background-color: #162330;
 }
+.group-records-panel {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #f1f6fa;
+}
+.group-records-heading {
+  color: #f1f6fa;
+  font-size: clamp(1.25rem, 1.6vw, 1.375rem);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  padding-left: 6px;
+}
+.group-records-scroll {
+  border-color: #40546b;
+}
+.group-history-table.group-records-table {
+  color: #f1f6fa;
+  font-size: 1rem;
+}
+.group-history-table.group-records-table :is(th, td) {
+  border-right: 1px solid #40546b;
+  border-bottom: 1px solid #40546b;
+}
+.group-history-table.group-records-table thead th,
+.group-history-table.group-records-table tbody th,
+.group-history-table.group-records-table tbody td,
+.group-history-table.group-records-table tbody tr:nth-child(even) td,
+.group-history-table.group-records-table tbody tr:nth-child(even) th {
+  background-color: #0b1420;
+  color: #f1f6fa;
+}
+.group-records-member {
+  font-size: 12px;
+  line-height: 1.15;
+}
+.group-records-date {
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+.group-records-date time {
+  align-items: center;
+}
+.group-records-date time > span:last-child {
+  color: #a7b6c8;
+  font-weight: 500;
+  font-size: 10px;
+}
+.group-records-cell [data-record-value] {
+  color: #f1f6fa;
+  font-size: 12px;
+}
+.group-records-cell [data-record-comparison] {
+  font-weight: 700;
+  font-size: 11px;
+}
+.group-record-edit-button {
+  width: 32px;
+  height: 32px;
+}
+.group-records-edit-cell {
+  isolation: isolate;
+}
+.group-records-edit-cell > [data-record-value],
+.group-records-edit-cell > [data-record-comparison] {
+  position: relative;
+  z-index: 10;
+}
+.group-history-table.group-records-table thead th:first-child {
+  font-size: 12px;
+  font-weight: 700;
+}
+.group-history-table.group-records-table .group-records-estimate {
+  min-height: 1.25rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.group-history-table.group-records-table
+  .group-records-estimate
+  [data-record-estimate-value] {
+  position: static;
+  transform: none;
+}
+.group-history-table.group-records-table
+  .group-records-estimate
+  > [data-record-actions] {
+  position: static;
+  transform: none;
+}
+.group-history-table.group-records-table
+  .group-records-estimate
+  [data-record-estimate-value]
+  > span:first-child {
+  color: #a7b6c8;
+  font-size: 9px;
+}
+.group-history-table.group-records-table
+  .group-records-estimate
+  [data-record-estimate-value]
+  > span:last-child {
+  color: #d7e0eb;
+  font-style: italic;
+  font-size: 11px;
+}
+@media (min-width: 768px) {
+  .group-records-member {
+    font-size: 11px;
+  }
+  .group-records-date {
+    font-size: 11px;
+  }
+  .group-history-table.group-records-table thead th:first-child {
+    font-size: 11px;
+  }
+  .group-records-date time > span:last-child {
+    font-size: 10px;
+  }
+  .group-records-cell [data-record-value] {
+    font-size: 12px;
+  }
+  .group-records-cell [data-record-comparison] {
+    font-size: 11px;
+  }
+  .group-history-table.group-records-table
+    .group-records-estimate
+    [data-record-estimate-value]
+    > span:first-child {
+    font-size: 9px;
+  }
+  .group-history-table.group-records-table
+    .group-records-estimate
+    [data-record-estimate-value]
+    > span:last-child {
+    font-size: 11px;
+  }
+}
+@media (min-width: 601px) and (max-width: 767px) {
+  .group-records-member,
+  .group-records-date,
+  .group-records-cell [data-record-value],
+  .group-history-table.group-records-table thead th:first-child {
+    font-size: 11px;
+  }
+}
+@media (max-width: 600px) {
+  .group-history-table.group-records-table .group-records-member {
+    min-height: 44px;
+  }
+  .group-history-table.group-records-table .group-records-edit-cell {
+    min-height: 44px;
+  }
+  .group-history-table.group-records-table .group-record-edit-button {
+    width: 44px;
+    height: 44px;
+  }
+}
 .record-weight-box[data-center-value] {
   container-name: record-weight;
   container-type: inline-size;
@@ -1835,6 +1994,13 @@ body {
 .group-workspace .group-history-workspace > [id$='-panel'] > section {
   border-color: #354353;
   background: #111c28;
+}
+.group-workspace
+  .group-history-workspace
+  > [id$='-panel']
+  > .group-records-panel {
+  border-color: transparent;
+  background: transparent;
 }
 .group-workspace .group-history-workspace [aria-label='Quick date ranges'] {
   gap: 6px;

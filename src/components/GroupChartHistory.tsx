@@ -32,6 +32,8 @@ const signed = (value: number) =>
   value === 0 || Object.is(value, -0)
     ? '0 kg'
     : `${value > 0 ? '+' : ''}${value} kg`
+const signedRecordChange = (value: number) =>
+  value === 0 || Object.is(value, -0) ? '0' : `${value > 0 ? '+' : ''}${value}`
 const sharedChangeColor = (changeKg: number | null, records = false) =>
   changeKg === null || changeKg === 0 || Object.is(changeKg, -0)
     ? 'text-ink'
@@ -42,6 +44,20 @@ const sharedChangeColor = (changeKg: number | null, records = false) =>
         : 'text-danger-800'
 const formatWeight = (value: number) =>
   new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value)
+const formatRecordDate = (date: string) => {
+  const parsed = new Date(`${date}T00:00:00Z`)
+  return {
+    day: parsed.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    }),
+    year: parsed.toLocaleDateString(undefined, {
+      year: 'numeric',
+      timeZone: 'UTC',
+    }),
+  }
+}
 
 export function GroupChartHistory({
   challengeId,
@@ -347,12 +363,16 @@ export function GroupChartHistory({
         >
           <section
             aria-labelledby={`${id}-history-heading`}
-            className={`min-w-0 rounded-2xl border border-stone-200 bg-white ${compactOverview ? 'p-3 sm:px-5 sm:pt-3 sm:pb-5' : 'p-5 sm:p-7'}`}
+            className={`${view === 'records' ? 'group-records-panel' : 'min-w-0 rounded-2xl border border-stone-200 bg-white'} ${compactOverview ? 'p-3 sm:px-5 sm:pt-3 sm:pb-5' : view === 'records' ? '' : 'p-5 sm:p-7'}`}
           >
             <h2
               id={`${id}-history-heading`}
               className={
-                compactOverview ? 'sr-only' : 'text-xl font-bold text-slate-900'
+                compactOverview
+                  ? 'sr-only'
+                  : view === 'records'
+                    ? 'group-records-heading'
+                    : 'text-xl font-bold text-slate-900'
               }
             >
               {compactOverview
@@ -360,7 +380,7 @@ export function GroupChartHistory({
                 : view === 'charts'
                   ? 'Group charts'
                   : view === 'records'
-                    ? 'Group record history'
+                    ? 'Group Records'
                     : 'Group chart and weigh-in history'}
             </h2>
             {selectedKey ? (
@@ -752,32 +772,50 @@ export function GroupChartHistory({
                       role="region"
                       aria-label="Scrollable shared group weights"
                       tabIndex={0}
-                      className="relative isolate mt-5 max-h-[28rem] overflow-auto rounded-xl border border-stone-200 focus-visible:outline-2 focus-visible:outline-emerald-700"
+                      className={`relative isolate ${view === 'records' ? 'group-records-scroll mt-1.5 max-h-none overflow-x-auto overflow-y-visible rounded-md border border-slate-600' : 'mt-5 max-h-[28rem] overflow-auto rounded-xl border border-stone-200'} focus-visible:outline-2 focus-visible:outline-emerald-700`}
                     >
                       <table
                         aria-label="Shared group weight history"
-                        className="group-history-table table-fixed border-collapse text-left text-xs"
+                        className={`group-history-table table-fixed border-collapse text-left text-xs ${view === 'records' ? 'group-records-table' : ''}`}
                         style={{
                           width: '100%',
-                          minWidth: `max(100%, ${120 + series.length * (view === 'records' ? 259 : 236)}px)`,
+                          minWidth: `max(100%, ${view === 'records' ? 72 + series.length * 70 : 120 + series.length * 236}px)`,
                         }}
                       >
                         <colgroup>
-                          <col style={{ width: 120 }} />
+                          <col
+                            style={{ width: view === 'records' ? '18%' : 120 }}
+                          />
                           {series.map((member) => (
-                            <col key={member.memberKey} />
+                            <col
+                              key={member.memberKey}
+                              style={
+                                view === 'records'
+                                  ? {
+                                      width: `calc((100% - 18%) / ${series.length})`,
+                                    }
+                                  : undefined
+                              }
+                            />
                           ))}
                         </colgroup>
-                        <caption className="p-3 text-left font-semibold">
-                          Shared weights (kg). Dashed cards are estimates;
-                          dashes mean no shared value is available.
+                        <caption
+                          className={
+                            view === 'records'
+                              ? 'sr-only'
+                              : 'p-3 text-left font-semibold'
+                          }
+                        >
+                          Shared weights in kilograms by date and member.
+                          Estimates are labeled; a dash means no shared value is
+                          available.
                         </caption>
                         <thead className="bg-stone-50">
                           <tr>
                             <th
                               scope="col"
                               aria-label="Recorded date"
-                              className="sticky left-0 top-0 z-30 bg-stone-50 px-2 py-2"
+                              className={`sticky left-0 top-0 z-30 ${view === 'records' ? 'group-records-header-cell px-0.5 py-1 text-center' : 'bg-stone-50 px-2 py-2'}`}
                             >
                               Date
                             </th>
@@ -785,7 +823,7 @@ export function GroupChartHistory({
                               <th
                                 key={member.memberKey}
                                 scope="col"
-                                className="sticky top-0 z-20 break-words bg-stone-50 px-1 py-2 text-center align-middle"
+                                className={`sticky top-0 z-20 break-words text-center align-middle ${view === 'records' ? 'group-records-header-cell px-0.25 py-1' : 'bg-stone-50 px-0.5 py-2'}`}
                               >
                                 <button
                                   type="button"
@@ -793,7 +831,7 @@ export function GroupChartHistory({
                                   aria-pressed={
                                     selectedKey === member.memberKey
                                   }
-                                  className="inline-flex min-h-11 items-center justify-center rounded px-1 text-[0.875rem] font-semibold text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                                  className={`inline-flex min-h-5 w-full min-w-0 items-center justify-center gap-0.25 rounded px-0.25 font-semibold text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${view === 'records' ? 'group-records-member flex-col pointer-coarse:min-h-11' : 'min-h-11 gap-1 px-0.5 text-[0.75rem]'}`}
                                   onClick={() =>
                                     setSelection({
                                       context,
@@ -801,7 +839,24 @@ export function GroupChartHistory({
                                     })
                                   }
                                 >
-                                  {member.label} (kg)
+                                  {view === 'records' ? (
+                                    <>
+                                      <GroupParticipantAvatar
+                                        avatarPresetId={
+                                          avatarByMemberKey.get(
+                                            member.memberKey,
+                                          )?.avatarPresetId
+                                        }
+                                        displayName={member.label}
+                                        className="h-8! w-8! shrink-0 text-[11px]! sm:h-10! sm:w-10! sm:text-xs!"
+                                      />
+                                      <span className="line-clamp-2 break-words leading-tight">
+                                        {member.label}
+                                      </span>
+                                    </>
+                                  ) : (
+                                    `${member.label} (kg)`
+                                  )}
                                 </button>
                               </th>
                             ))}
@@ -813,10 +868,29 @@ export function GroupChartHistory({
                               <th
                                 scope="row"
                                 aria-label={row.date}
-                                className="sticky left-0 z-10 whitespace-nowrap bg-white px-2 py-1 font-medium"
+                                className={`sticky left-0 z-10 whitespace-nowrap font-medium ${view === 'records' ? 'group-records-date px-0.5 py-1 md:py-1.5' : 'bg-white px-2 py-1'}`}
                               >
-                                <time dateTime={row.date} title={row.date}>
-                                  {row.date}
+                                <time
+                                  dateTime={row.date}
+                                  title={row.date}
+                                  className={
+                                    view === 'records'
+                                      ? 'flex flex-col leading-tight'
+                                      : undefined
+                                  }
+                                >
+                                  {view === 'records' ? (
+                                    <>
+                                      <span>
+                                        {formatRecordDate(row.date).day}
+                                      </span>
+                                      <span className="text-xs text-ink-muted md:text-base">
+                                        {formatRecordDate(row.date).year}
+                                      </span>
+                                    </>
+                                  ) : (
+                                    row.date
+                                  )}
                                 </time>
                               </th>
                               {row.cells.map((point, index) => (
@@ -825,33 +899,28 @@ export function GroupChartHistory({
                                   data-record-cell={
                                     view === 'records' ? '' : undefined
                                   }
-                                  className={`relative z-0 px-1 ${
-                                    view === 'records' && point
-                                      ? 'py-0.5'
-                                      : 'py-1'
-                                  }`}
+                                  className={`relative z-0 ${view === 'records' ? 'group-records-cell px-0.25 text-center md:py-1.5' : 'px-1'} ${view === 'records' && point ? 'py-0.25' : 'py-0.5'}`}
                                 >
                                   {point ? (
                                     point.estimated ? (
                                       <div
                                         data-record-estimate=""
                                         data-estimate-date={point.date}
-                                        className="record-estimate relative flex min-h-[46px] min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-dashed border-slate-700 bg-slate-800 p-0.5 text-center"
+                                        className={`record-estimate relative flex min-h-5 min-w-0 items-center justify-center gap-0.25 rounded-lg border border-dashed border-slate-500 bg-slate-50 p-0.25 text-center ${view === 'records' ? 'group-records-estimate flex-col whitespace-normal' : 'whitespace-nowrap'}`}
                                       >
                                         <div
                                           data-record-estimate-value=""
-                                          className="inline-flex min-w-0 items-center justify-center gap-1 whitespace-nowrap"
+                                          className={`inline-flex min-w-0 items-center justify-center gap-0.25 ${view === 'records' ? 'flex-col whitespace-normal' : 'gap-1 whitespace-nowrap'}`}
                                         >
-                                          <span className="text-[10px] font-semibold tracking-wide text-slate-400">
+                                          <span className="text-[10px] font-semibold tracking-wide text-slate-400 md:text-base md:italic">
                                             Estimated
                                           </span>
-                                          <WeightEntryCard
-                                            weightKg={point.weightKg}
-                                            className="record-estimate-weight !h-10 !min-w-0 !w-auto !justify-center !border-dashed !border-slate-700 !px-1 bg-slate-900"
-                                            valueClassName="font-normal text-slate-100"
-                                            valueSizeClassName="text-[11px]"
-                                            valueFontScale={68}
-                                          />
+                                          <span
+                                            title={`${formatWeight(point.weightKg)} kg`}
+                                            className="whitespace-nowrap text-sm font-semibold text-slate-800 md:text-2xl"
+                                          >
+                                            {formatWeight(point.weightKg)} kg
+                                          </span>
                                         </div>
                                         {point.memberKey === ownMemberKey &&
                                         personalWorkspace.userId ===
@@ -891,7 +960,7 @@ export function GroupChartHistory({
                                         }
                                         className={
                                           view === 'records'
-                                            ? 'w-full rounded-xl border border-slate-700 bg-slate-800 p-0.5'
+                                            ? 'w-full'
                                             : 'contents'
                                         }
                                       >
@@ -901,82 +970,127 @@ export function GroupChartHistory({
                                           }
                                           className={
                                             view === 'records'
-                                              ? 'grid w-full grid-cols-[minmax(64px,0.7fr)_minmax(124px,2fr)] items-stretch gap-1 pointer-coarse:grid-cols-[minmax(64px,0.7fr)_minmax(148px,2fr)]'
+                                              ? 'flex w-full min-w-0 flex-col items-stretch gap-0.5'
                                               : 'contents'
                                           }
                                         >
-                                          {view === 'records' ? (
-                                            <div
-                                              data-record-comparison
-                                              className="flex min-h-10 min-w-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 px-1 text-center text-[11.5px] pointer-coarse:min-h-11"
-                                            >
+                                          {view === 'records' &&
+                                          point.memberKey === ownMemberKey &&
+                                          personalWorkspace.userId ===
+                                            viewerId.toLowerCase() &&
+                                          personalWorkspace.persistence.mode ===
+                                            'remote' &&
+                                          personalWorkspace.personal.state ===
+                                            'ready' &&
+                                          personalWorkspace.contexts.state ===
+                                            'ready' ? (
+                                            <div className="group-records-edit-cell relative flex min-h-5 w-full min-w-0 flex-col items-center justify-center px-0.25 py-0.25 text-center">
                                               <span
-                                                className={`whitespace-nowrap ${sharedChangeColor(point.previousSharedChangeKg, true)}`}
+                                                data-record-value
+                                                title={`${point.weightKg} kg`}
+                                                className={`relative z-10 inline-flex max-w-full items-baseline justify-center gap-0.25 whitespace-nowrap text-[11px] font-bold tabular-nums md:text-xs ${sharedChangeColor(point.previousSharedChangeKg, true)}`}
+                                              >
+                                                {formatWeight(point.weightKg)}{' '}
+                                                kg
+                                              </span>
+                                              <button
+                                                type="button"
+                                                aria-label={`Edit weight ${point.date} for ${series[index].label}`}
+                                                title="Edit this weight"
+                                                className="group-record-edit-button absolute right-0 top-1/2 z-0 flex -translate-y-1/2 items-center justify-end pr-0 text-forest-700 focus-visible:z-20 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-emerald-700"
+                                                onClick={() =>
+                                                  setChartAction({
+                                                    context,
+                                                    date: point.date,
+                                                    value: point.weightKg,
+                                                    estimated: false,
+                                                  })
+                                                }
+                                              >
+                                                <svg
+                                                  width="16"
+                                                  height="16"
+                                                  className="absolute right-0"
+                                                  viewBox="0 0 24 24"
+                                                  fill="none"
+                                                  stroke="currentColor"
+                                                  strokeWidth="1.8"
+                                                  aria-hidden="true"
+                                                  focusable="false"
+                                                >
+                                                  <path d="m16 3 5 5-12 12-6 1 1-6Z" />
+                                                  <path d="m14 5 5 5" />
+                                                </svg>
+                                              </button>
+                                              <span
+                                                data-record-comparison
+                                                className={`relative z-10 text-[10px] font-semibold leading-tight md:text-[11px] ${point.previousSharedChangeKg === null ? 'text-ink-muted' : sharedChangeColor(point.previousSharedChangeKg, true)}`}
                                               >
                                                 {point.previousSharedChangeKg ===
                                                 null
                                                   ? '—'
-                                                  : signed(
+                                                  : signedRecordChange(
                                                       point.previousSharedChangeKg,
                                                     )}
                                               </span>
                                             </div>
-                                          ) : null}
-                                          <WeightEntryCard
-                                            weightKg={point.weightKg}
-                                            centerValue={view === 'records'}
-                                            className={
-                                              view === 'records'
-                                                ? 'record-weight-box !w-full !justify-center !border-solid !border-slate-700 min-w-[124px] bg-slate-900 pointer-coarse:min-w-[148px]'
-                                                : undefined
-                                            }
-                                            valueClassName={
-                                              view === 'records'
-                                                ? `font-bold ${sharedChangeColor(
-                                                    point.previousSharedChangeKg,
-                                                    true,
-                                                  )}`
-                                                : undefined
-                                            }
-                                            valueSizeClassName={
-                                              view === 'records'
-                                                ? 'text-[18px]'
-                                                : undefined
-                                            }
-                                            valueFontScale={
-                                              view === 'records'
-                                                ? 126
-                                                : undefined
-                                            }
-                                          >
-                                            <span className="sr-only">
-                                              ; change from first shared entry{' '}
-                                              {signed(point.changeKg)}
-                                            </span>
-                                            {point.memberKey === ownMemberKey &&
-                                            personalWorkspace.userId ===
-                                              viewerId.toLowerCase() &&
-                                            personalWorkspace.persistence
-                                              .mode === 'remote' &&
-                                            personalWorkspace.personal.state ===
-                                              'ready' &&
-                                            personalWorkspace.contexts.state ===
-                                              'ready' ? (
-                                              <WeightEntryActions
-                                                key={`${personalWorkspace.ownerKey}:${challengeId}:${point.date}`}
-                                                workspace={personalWorkspace}
-                                                date={point.date}
-                                                compact
-                                                memberLabel={
-                                                  series[index].label
-                                                }
-                                                recordsDeleteIcon
-                                                requiredSharedChallengeId={
-                                                  challengeId
-                                                }
-                                              />
-                                            ) : null}
-                                          </WeightEntryCard>
+                                          ) : view === 'records' ? (
+                                            <div className="group-records-edit-cell relative flex min-h-5 w-full min-w-0 flex-col items-center justify-center px-0.25 py-0.25 text-center">
+                                              <span
+                                                data-record-value
+                                                title={`${point.weightKg} kg`}
+                                                className={`whitespace-nowrap text-[11px] font-bold tabular-nums md:text-xs ${sharedChangeColor(point.previousSharedChangeKg, true)}`}
+                                              >
+                                                {formatWeight(point.weightKg)}{' '}
+                                                kg
+                                              </span>
+                                              <span
+                                                data-record-comparison
+                                                className={`text-[10px] font-semibold leading-tight md:text-[11px] ${point.previousSharedChangeKg === null ? 'text-ink-muted' : sharedChangeColor(point.previousSharedChangeKg, true)}`}
+                                              >
+                                                {point.previousSharedChangeKg ===
+                                                null
+                                                  ? '—'
+                                                  : signedRecordChange(
+                                                      point.previousSharedChangeKg,
+                                                    )}
+                                              </span>
+                                            </div>
+                                          ) : (
+                                            <WeightEntryCard
+                                              weightKg={point.weightKg}
+                                              centerValue={false}
+                                            >
+                                              <span className="sr-only">
+                                                ; change from first shared entry{' '}
+                                                {signed(point.changeKg)}
+                                              </span>
+                                              {point.memberKey ===
+                                                ownMemberKey &&
+                                              personalWorkspace.userId ===
+                                                viewerId.toLowerCase() &&
+                                              personalWorkspace.persistence
+                                                .mode === 'remote' &&
+                                              personalWorkspace.personal
+                                                .state === 'ready' &&
+                                              personalWorkspace.contexts
+                                                .state === 'ready' ? (
+                                                <WeightEntryActions
+                                                  key={`${personalWorkspace.ownerKey}:${challengeId}:${point.date}`}
+                                                  workspace={personalWorkspace}
+                                                  date={point.date}
+                                                  compact
+                                                  memberLabel={
+                                                    series[index].label
+                                                  }
+                                                  recordsDeleteIcon
+                                                  requiredSharedChallengeId={
+                                                    challengeId
+                                                  }
+                                                />
+                                              ) : null}
+                                            </WeightEntryCard>
+                                          )}
                                         </div>
                                       </div>
                                     )
@@ -1038,6 +1152,11 @@ export function GroupChartHistory({
         scopeKey={`group-chart:${challengeId}:${viewerId}`}
         onClose={() => setChartAction(null)}
         onSaved={() => {
+          setChartAction(null)
+          personalWorkspace.refresh()
+          setLocalHistoryRefresh((version) => version + 1)
+        }}
+        onDeleted={() => {
           setChartAction(null)
           personalWorkspace.refresh()
           setLocalHistoryRefresh((version) => version + 1)
