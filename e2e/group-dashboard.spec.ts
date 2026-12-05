@@ -4482,12 +4482,8 @@ test.describe('group chart weigh-in dots', () => {
       },
     )
     await page.goto(
-      `/e2e/fixtures/today-harness.html?scenario=group&selected=${ownGroupId}&user=${viewerId}`,
+      `/e2e/fixtures/today-harness.html?scenario=group&user=${viewerId}&route=${encodeURIComponent(`/group?challenge=${ownGroupId}&tab=charts`)}`,
     )
-    await page
-      .getByRole('navigation', { name: 'Group sections' })
-      .getByRole('link', { name: 'Charts', exact: true })
-      .click()
     const chart = page.getByRole('img', {
       name: 'Weight (kg) — shared group history',
     })
@@ -4642,6 +4638,71 @@ test.describe('group chart weigh-in dots', () => {
     expect(
       fixture.filter((url) => url.includes('/rpc/save_personal_weigh_in')),
     ).toHaveLength(0)
+  })
+
+  test('keeps the weight draft after a slow failed save and retries once', async ({
+    page,
+  }) => {
+    const requests = await installGroupFixtures(page, true, true)
+    const failedSave = Promise.withResolvers<void>()
+    const saveRpc = '/rpc/save_personal_weigh_in'
+    let attempts = 0
+    await page.route(`**${saveRpc}`, async (route) => {
+      attempts += 1
+      if (attempts > 1) return route.fallback()
+      await failedSave.promise
+      await route.fulfill({
+        status: 503,
+        json: { code: 'unavailable', message: 'Fixture save unavailable' },
+      })
+    })
+    await page.goto(
+      `/e2e/fixtures/today-harness.html?scenario=group&user=${viewerId}&route=${encodeURIComponent(`/group?challenge=${ownGroupId}&tab=charts`)}`,
+    )
+    const chart = page.getByRole('img', {
+      name: 'Weight (kg) — shared group history',
+    })
+    const estimate = chart.locator(
+      `circle[data-series-id="${memberKey(ownGroupId, viewerId)}"][data-date="2026-09-21"][data-point-kind="estimated"]`,
+    )
+    await estimate.press('Enter')
+    await page
+      .getByRole('group', { name: /Chart point details/ })
+      .getByRole('button', { name: 'Record weight', exact: true })
+      .press('Enter')
+    const editor = page.getByRole('dialog', { name: 'Record weight' })
+    const weight = editor.getByLabel('Weight in kg')
+    const date = editor.getByLabel('Date')
+    const share = editor.getByLabel('E2E authorized group')
+    await expect(share).toBeChecked()
+    // Both submit events arrive before React can disable the control.
+    await editor.locator('form').evaluate((form: HTMLFormElement) => {
+      form.requestSubmit()
+      form.requestSubmit()
+    })
+    try {
+      await expect.poll(() => attempts).toBeGreaterThan(0)
+      await expect(
+        editor.getByRole('button', { name: 'Saving…' }),
+      ).toBeDisabled()
+      await expect(date).toHaveValue('2026-09-21')
+      await expect(weight).toHaveValue('89.25')
+    } finally {
+      failedSave.resolve()
+    }
+    await expect(editor.getByRole('alert')).toContainText('could not be saved')
+    await expect(date).toHaveValue('2026-09-21')
+    await expect(weight).toHaveValue('89.25')
+    await expect(share).toBeChecked()
+    expect(attempts).toBe(1)
+    await editor.getByRole('button', { name: 'Save weight' }).click()
+    await expect(editor).toHaveCount(0)
+    expect(requests.filter((url) => url.includes(saveRpc))).toHaveLength(2)
+    await expect(
+      chart.locator(
+        `circle[data-series-id="${memberKey(ownGroupId, viewerId)}"][data-date="2026-09-21"][data-point-kind="recorded"]`,
+      ),
+    ).toHaveCount(1)
   })
 
   test('recovers into the saved editor when an estimate create hits a date conflict', async ({
