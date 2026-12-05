@@ -273,7 +273,9 @@ export function RecordWeightDialog({
       !entry &&
       workspace.personal.data.some((saved) => saved.date === values.date)
     ) {
-      setError('A saved entry already uses that date. It has not been changed.')
+      setError(
+        'A saved entry already uses that date. Choose another date or open the saved entry to edit it.',
+      )
       onDuplicateDate?.(values.date)
       return
     }
@@ -316,7 +318,7 @@ export function RecordWeightDialog({
           result.state === 'error' && result.error.code === '23505'
         setError(
           duplicateDate
-            ? 'A saved entry now uses that date. It has not been changed.'
+            ? 'A saved entry now uses that date. Choose another date or open the saved entry to edit it.'
             : 'Your weigh-in could not be saved. No successful save was confirmed; try again.',
         )
         if (duplicateDate) onDuplicateDate?.(values.date)

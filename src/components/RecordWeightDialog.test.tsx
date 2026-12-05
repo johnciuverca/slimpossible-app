@@ -37,6 +37,45 @@ function workspace(
 }
 afterEach(cleanup)
 
+it('keeps a losing create draft and tells the user how to resolve the conflict', async () => {
+  const readyWorkspace = workspace('ready')
+  if (readyWorkspace.persistence.mode === 'unavailable')
+    throw new Error('Expected local persistence')
+  const onSaved = vi.fn()
+  vi.spyOn(
+    readyWorkspace.persistence.repositories.personalWeighIns,
+    'save',
+  ).mockResolvedValue({
+    state: 'error',
+    error: { kind: 'request', code: '23505', message: 'Date already exists' },
+  })
+  render(
+    <RecordWeightDialog
+      workspace={readyWorkspace}
+      onClose={vi.fn()}
+      onSaved={onSaved}
+      initialValues={{
+        date: '2026-11-20',
+        weightKg: '82',
+        note: 'Losing draft',
+      }}
+    />,
+  )
+
+  fireEvent.submit(screen.getByRole('form', { name: 'Personal weigh-in form' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Choose another date or open the saved entry to edit it.',
+  )
+  expect(screen.getByLabelText('Date')).toHaveValue('2026-11-20')
+  expect(screen.getByLabelText('Weight in kg')).toHaveValue('82')
+  expect(screen.getByLabelText('Private note (optional)')).toHaveValue(
+    'Losing draft',
+  )
+  expect(screen.getByRole('checkbox')).toBeChecked()
+  expect(onSaved).not.toHaveBeenCalled()
+})
+
 it('defaults on the first ready group snapshot once and preserves opt-out across reloads', () => {
   const props = { onClose: vi.fn(), onSaved: vi.fn() }
   const { rerender } = render(
