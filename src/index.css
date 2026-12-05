@@ -2446,6 +2446,12 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+button.group-switcher-name {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
 .group-switcher-name[aria-current='page'] {
   color: var(--color-forest-800);
   font-weight: 750;

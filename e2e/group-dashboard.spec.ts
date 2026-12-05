@@ -5508,6 +5508,62 @@ test('shows the challenge owner badge only in Progress and fits on mobile', asyn
   ).not.toContainText('Owner')
 })
 
+for (const multiple of [false, true]) {
+  test(`fresh Dashboard Group action handles ${multiple ? 'multiple groups' : 'one group'} after loading`, async ({
+    page,
+  }) => {
+    const options = { holdChallengeList: true }
+    const fixtures = await installGroupFixtures(
+      page,
+      multiple,
+      true,
+      false,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'e2e-owner',
+      options,
+    )
+    await page.goto(
+      '/e2e/fixtures/today-harness.html?scenario=group&navigationTest&route=%2Fdashboard',
+    )
+    const route = page.getByTestId('fixture-route')
+    const group = page.getByRole('button', { name: 'Group', exact: true })
+    await expect.poll(() => fixtures.challengeListHeld()).toBe(true)
+    await group.click()
+    await expect(page.getByText('Loading authorized groups…')).toBeVisible()
+    await expect(route).toHaveText('/dashboard')
+
+    options.holdChallengeList = false
+    fixtures.releaseChallengeLists()
+    if (multiple) {
+      await expect(group).toHaveAttribute('aria-expanded', 'true')
+      const firstChoice = page.getByRole('link', {
+        name: 'E2E authorized group',
+        exact: true,
+      })
+      await expect(firstChoice).toBeVisible()
+      await expect(firstChoice).not.toHaveAttribute('aria-current', 'page')
+      await expect(route).toHaveText('/dashboard')
+      await group.click()
+      await expect(firstChoice).toBeHidden()
+      await group.click()
+      await page
+        .getByRole('link', { name: 'Second authorized group', exact: true })
+        .click()
+      await expect(route).toHaveText(
+        `/group?challenge=${secondGroupId}&tab=overview`,
+      )
+    } else {
+      await page.getByRole('link', { name: 'Group', exact: true }).click()
+      await expect(route).toHaveText(
+        `/group?challenge=${ownGroupId}&tab=overview`,
+      )
+    }
+  })
+}
+
 for (const width of [320, 390, 430, 1440]) {
   test(`keeps the verified group label visible during delayed Dashboard context loading at ${width}px`, async ({
     page,
