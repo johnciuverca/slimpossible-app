@@ -116,6 +116,7 @@ export function RecordWeightDialog({
   >({})
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const saveInFlight = useRef(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const initial = useRef(JSON.stringify(values))
   const sharingInitialized = useRef(workspace.contexts.state !== 'loading')
@@ -238,7 +239,7 @@ export function RecordWeightDialog({
   }, [])
 
   function dismiss() {
-    if (saving || !active.current) return
+    if (saveInFlight.current || !active.current) return
     if (JSON.stringify(values) !== initial.current) {
       setConfirmDiscard(true)
       return
@@ -260,7 +261,8 @@ export function RecordWeightDialog({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (
-      saving ||
+      saveInFlight.current ||
+      !active.current ||
       blocked ||
       workspace.personal.state !== 'ready' ||
       (entry && !workspace.personal.data.some(({ id }) => id === entry.id)) ||
@@ -299,6 +301,7 @@ export function RecordWeightDialog({
       )
     )
       return
+    saveInFlight.current = true
     setSaving(true)
     setError('')
     try {
@@ -317,6 +320,7 @@ export function RecordWeightDialog({
             : 'Your weigh-in could not be saved. No successful save was confirmed; try again.',
         )
         if (duplicateDate) onDuplicateDate?.(values.date)
+        saveInFlight.current = false
         setSaving(false)
         return
       }
@@ -326,6 +330,7 @@ export function RecordWeightDialog({
       focusAfterWeightMutation(trigger.current, onSaved)
     } catch {
       if (active.current) {
+        saveInFlight.current = false
         setError('Your weigh-in could not be saved. Try again.')
         setSaving(false)
       }
