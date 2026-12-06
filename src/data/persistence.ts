@@ -698,16 +698,12 @@ function createLocalRepositories(storage: Storage): PersistenceRepositories {
         storage,
         personalWeighInsStorageKey,
       )
-      const existingById = input.id
+      const existing = input.id
         ? allValues.find(
             (value) => value.id === input.id && value.userId === userId,
           )
         : undefined
-      if (input.id && !existingById) return { data: null, state: 'empty' }
-      const existingByDate = allValues.find(
-        (value) => value.userId === userId && value.date === input.date,
-      )
-      const existing = existingById ?? (input.id ? undefined : existingByDate)
+      if (input.id && !existing) return { data: null, state: 'empty' }
       const dateCollision = allValues.find(
         (value) =>
           value.userId === userId &&

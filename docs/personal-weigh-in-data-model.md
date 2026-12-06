@@ -12,6 +12,39 @@ Canonical table privileges are reset explicitly for `PUBLIC`, `anon`, and `authe
 
 ## Legacy compatibility and migration policy
 
+### Same-date create protection (#488)
+
+A create with no entry ID inserts a new row. If the date already has an entry,
+PostgreSQL returns `23505` and keeps the existing weight, note, and shares.
+This includes an identical retry after an uncertain network response. Reopen
+the saved entry to confirm it went through or edit it explicitly by ID. The
+client already recognizes `23505`, so older clients can receive this conflict
+without an RPC signature change.
+
+Deploy `20261205000000_protect_same_date_personal_weigh_in_creates.sql` after
+the weekly finalization and account deletion migrations and before accepting
+the collision fix in that environment. It replaces only the save function body
+and requires no backfill. Verify migration history and approval before any
+hosted application. A Vercel preview alone still uses the connected database's
+currently applied function. Reverting the frontend is compatible with the new
+function. Restoring the previous function would restore silent overwrites.
+
+Use the disposable local PostgreSQL runners below to verify the two-session
+conflict, exact retry, explicit edit, unchanged grants, owner and group
+authorization, privacy, and immutable weekly results:
+
+```sh
+bash supabase/tests/run_local_personal_weigh_in_conflicts.sh
+bash supabase/tests/run_local_personal_weigh_in_eligibility.sh
+bash supabase/tests/run_local_group_weekly_results.sh
+```
+
+The older eligibility runner has two existing provisional-summary assertion
+failures, and its standalone eligibility fixture still expects a draft setup
+default. Both were reproduced on pre-change Staging. The focused conflict
+runner independently verifies that other accounts cannot read or edit the
+winning record and cannot add a share to its group.
+
 ### Draft-group compatibility correction (2026-10-08)
 
 Owner-approved eligibility is a non-personal group with challenge status `draft`
