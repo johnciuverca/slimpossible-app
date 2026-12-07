@@ -423,6 +423,7 @@ export type Database = {
         Args: Database['public']['Functions']['get_provisional_group_leader_summary']['Args']
         Returns: (Database['public']['Functions']['get_provisional_group_leader_summary']['Returns'][number] & {
           leader_change_kg: number | null
+          leader_estimated_baselines: boolean[]
         })[]
       }
       list_challenge_invites: {

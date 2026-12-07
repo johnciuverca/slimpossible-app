@@ -2324,6 +2324,13 @@ export function GroupDashboardPage() {
                                       {formatProvisionalLeaderChange(
                                         provisionalLeader.leaderChangeKg,
                                       )}
+                                      {provisionalLeader
+                                        .leaderEstimatedBaselines[index] ? (
+                                        <span className="text-xs font-normal">
+                                          {' '}
+                                          (estimated baseline)
+                                        </span>
+                                      ) : null}
                                     </span>
                                   ) : null}
                                   <span className="text-sm text-slate-600">
@@ -2349,19 +2356,20 @@ export function GroupDashboardPage() {
                           <p className="mt-3 text-sm leading-6 text-slate-700">
                             {provisionalLeader.eligibleParticipantCount} of{' '}
                             {provisionalLeader.activeParticipantCount} active
-                            members have both comparison check-ins. Ties are
-                            shared.
+                            members qualify for comparison. Ties are shared.
                           </p>
                         </>
                       ) : provisionalLeader?.state ===
                         'no-eligible-candidates' ? (
                         <p className="mt-4 text-sm leading-6 text-slate-700">
-                          No provisional leader yet. To qualify, a member needs
-                          an actual weigh-in shared with this group on Sunday{' '}
+                          No provisional leader yet. Members need an actual
+                          weigh-in shared this week and a baseline for Sunday{' '}
                           <time dateTime={previousSunday}>
                             {formatDate(previousSunday)}
-                          </time>{' '}
-                          and another during this week.
+                          </time>
+                          . If Sunday was missed, a Monday or Tuesday check-in
+                          can qualify when shared records bracket Sunday and
+                          provide an estimate.
                         </p>
                       ) : (
                         <p className="mt-4 text-sm leading-6 text-slate-700">
@@ -3100,22 +3108,27 @@ export function ProgressPage({
                               (latest check-in{' '}
                               {provisionalSummary.leaderLatestDates[index]})
                             </span>
+                            {provisionalSummary.leaderEstimatedBaselines[
+                              index
+                            ] ? (
+                              <span className="ml-1 text-sm text-slate-600">
+                                (estimated baseline)
+                              </span>
+                            ) : null}
                           </li>
                         ))}
                       </ul>
                       <p className="mt-2 text-sm text-slate-600">
                         {provisionalSummary.eligibleParticipantCount} of{' '}
                         {provisionalSummary.activeParticipantCount} active
-                        participants have both comparison check-ins. Ties are
-                        shared. This result is provisional until the week ends.
+                        participants qualify for comparison. Ties are shared.
+                        This result is provisional until the week ends.
                       </p>
                     </>
                   ) : provisionalSummary?.state === 'no-eligible-candidates' ? (
                     <p className="mt-3 text-sm text-slate-700">
-                      No one has both a saved check-in on{' '}
-                      {provisionalSummary.previousSunday} and one during this
-                      week yet. The provisional leader updates as entries are
-                      saved.
+                      No one has a shared check-in this week and an eligible
+                      baseline for {provisionalSummary.previousSunday} yet.
                     </p>
                   ) : provisionalMessage ? (
                     <p className="mt-3 text-sm text-slate-600" role="status">

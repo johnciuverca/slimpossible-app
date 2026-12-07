@@ -484,6 +484,7 @@ begin
       from public.get_provisional_group_leader_summary_v2(group_id, monday);
     if live_row.leader_count <> 1
       or live_row.leader_names is distinct from array['Updated Ava']
+      or live_row.leader_estimated_baselines is distinct from array[false]
       or live_row.leader_change_kg is distinct from expected_change
       or live_row.leader_latest_dates is distinct from array[monday] then
       raise exception 'Single Monday leader did not expose the expected signed change: %', live_row;
@@ -500,6 +501,86 @@ begin
     from public.get_provisional_group_leader_summary_v2(group_id, monday);
   if live_row.leader_count <> 0 or live_row.leader_change_kg is not null then
     raise exception 'A week with no leader returned a change.';
+  end if;
+  -- Keep the exact Sunday record private and match the chart's nearest
+  -- bracketing shared values. 80.05 -> 80.10 at a floating-point half step
+  -- estimates 80.05 kg, exactly as interpolateMissingWeights.
+  insert into public.personal_weigh_ins(id, user_id, recorded_date, weight_kg) values
+    ('40400000-0000-4000-8000-000000000095', '00000000-0000-4000-8000-000000000001', test_sunday - 1, 80.05);
+  delete from public.personal_weigh_in_group_shares
+    where personal_weigh_in_id = '40400000-0000-4000-8000-000000000022'
+      and challenge_id = group_id;
+  update public.personal_weigh_ins set weight_kg = 80.10
+    where id = '40400000-0000-4000-8000-000000000091';
+  insert into public.personal_weigh_in_group_shares(personal_weigh_in_id, challenge_id) values
+    ('40400000-0000-4000-8000-000000000095', group_id),
+    ('40400000-0000-4000-8000-000000000091', group_id);
+  select * into strict live_row
+    from public.get_provisional_group_leader_summary_v2(group_id, monday);
+  if live_row.leader_estimated_baselines is distinct from array[true]
+    or live_row.leader_change_kg is distinct from 0.05::numeric then
+    raise exception 'Monday estimate diverged from the chart or used the private Sunday: %', live_row;
+  end if;
+
+  update public.personal_weigh_ins set weight_kg = 81.05
+    where id = '40400000-0000-4000-8000-000000000093';
+  select * into strict live_row
+    from public.get_provisional_group_leader_summary_v2(group_id, monday + 1);
+  if live_row.leader_latest_dates is distinct from array[monday + 1]
+    or live_row.leader_change_kg is distinct from 1.00::numeric then
+    raise exception 'A later check-in changed the Monday bracket instead of only the latest weight.';
+  end if;
+  delete from public.personal_weigh_in_group_shares
+    where personal_weigh_in_id = '40400000-0000-4000-8000-000000000091'
+      and challenge_id = group_id;
+  select * into strict live_row
+    from public.get_provisional_group_leader_summary_v2(group_id, monday + 1);
+  if live_row.leader_estimated_baselines is distinct from array[true]
+    or live_row.leader_change_kg is distinct from 0.65::numeric then
+    raise exception 'Tuesday estimate diverged from the chart: %', live_row;
+  end if;
+  insert into public.personal_weigh_in_group_shares(personal_weigh_in_id, challenge_id) values
+    ('40400000-0000-4000-8000-000000000094', group_id);
+  select * into strict live_row
+    from public.get_provisional_group_leader_summary_v2(group_id, monday + 2);
+  if live_row.leader_latest_dates is distinct from array[monday + 2]
+    or live_row.leader_change_kg is distinct from 119.60::numeric then
+    raise exception 'Latest actual entry was not compared with the estimated Sunday baseline.';
+  end if;
+  delete from public.personal_weigh_in_group_shares
+    where personal_weigh_in_id = '40400000-0000-4000-8000-000000000093'
+      and challenge_id = group_id;
+  select * into strict live_row
+    from public.get_provisional_group_leader_summary_v2(group_id, monday + 2);
+  if live_row.state <> 'no-eligible-candidates' or live_row.leader_change_kg is not null then
+    raise exception 'A Wednesday-only check-in incorrectly unlocked the estimate.';
+  end if;
+
+  perform public._group_weekly_ensure_snapshot(group_id, test_sunday + 7);
+  if exists (select 1 from public._group_weekly_snapshot_summary(group_id, test_sunday + 7)
+      where recorded_count <> 0 or winner_count <> 0) then
+    raise exception 'Weekday entries or a chart estimate counted as an actual Sunday check-in.';
+  end if;
+
+  -- A real shared Sunday replaces the estimate even with Saturday and Monday present.
+  insert into public.personal_weigh_in_group_shares(personal_weigh_in_id, challenge_id) values
+    ('40400000-0000-4000-8000-000000000022', group_id),
+    ('40400000-0000-4000-8000-000000000091', group_id);
+  select * into strict live_row
+    from public.get_provisional_group_leader_summary_v2(group_id, monday);
+  if live_row.leader_estimated_baselines is distinct from array[false]
+    or live_row.leader_change_kg is distinct from 10.10::numeric then
+    raise exception 'Actual Sunday did not take precedence over a bracketed estimate.';
+  end if;
+  delete from public.personal_weigh_in_group_shares as share
+    using public.personal_weigh_ins as personal
+    where share.personal_weigh_in_id = personal.id and share.challenge_id = group_id
+      and personal.user_id = '00000000-0000-4000-8000-000000000001'
+      and personal.recorded_date <= test_sunday;
+  select * into strict live_row
+    from public.get_provisional_group_leader_summary_v2(group_id, monday);
+  if live_row.state <> 'no-eligible-candidates' or live_row.leader_change_kg is not null then
+    raise exception 'The estimate extrapolated without a shared record before Sunday.';
   end if;
   if (select to_jsonb(award) from public.group_weekly_results as award
       where award.challenge_id = group_id and award.sunday = test_sunday) is distinct from before_result then

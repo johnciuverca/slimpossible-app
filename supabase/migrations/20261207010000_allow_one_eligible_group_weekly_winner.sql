@@ -212,7 +212,8 @@ returns table (
   leader_names text[],
   leader_latest_dates date[],
   state text,
-  leader_change_kg numeric
+  leader_change_kg numeric,
+  leader_estimated_baselines boolean[]
 )
 language plpgsql
 stable
@@ -273,33 +274,73 @@ begin
       and personal.recorded_date >= (participant.joined_at at time zone 'Europe/Bucharest')::date
       and greatest(personal.created_at, personal.updated_at) >= participant.joined_at
     order by participant.id, personal.recorded_date desc
-  ), candidates as (
-    select participant.display_name, latest.recorded_date as latest_date,
-      latest.weight_kg - baseline.weight_kg as weight_change
+  ), comparisons as (
+    select participant.id, participant.display_name, latest.recorded_date as latest_date,
+      latest.weight_kg as latest_weight,
+      before_or_actual.recorded_date < baseline_date as estimated_baseline,
+      case
+        when before_or_actual.recorded_date = baseline_date then before_or_actual.weight_kg
+        -- Same strictly bracketed dates and 0.05 kg rounding as Group Charts.
+        -- Match the chart's double precision arithmetic, including half-step rounding.
+        when after_sunday.recorded_date <= week_start + 1
+          and after_sunday.recorded_date >= (participant.joined_at at time zone 'Europe/Bucharest')::date
+          and after_sunday.last_saved_at >= participant.joined_at
+        then (floor(estimate.steps)
+          + case when estimate.steps - floor(estimate.steps) >= 0.5 then 1 else 0 end) / 20
+      end as baseline_weight
     from active_participants as participant
-    join public.personal_weigh_ins as baseline
-      on baseline.user_id = participant.user_id
-     and baseline.recorded_date = baseline_date
-     and baseline.recorded_date >= (participant.joined_at at time zone 'Europe/Bucharest')::date
-     and greatest(baseline.created_at, baseline.updated_at) >= participant.joined_at
-    join public.personal_weigh_in_group_shares as baseline_share
-      on baseline_share.personal_weigh_in_id = baseline.id
-     and baseline_share.challenge_id = target_challenge_id
     join latest_current_week as latest on latest.id = participant.id
+    join lateral (
+      select personal.recorded_date, personal.weight_kg,
+        greatest(personal.created_at, personal.updated_at) as last_saved_at
+      from public.personal_weigh_ins as personal
+      join public.personal_weigh_in_group_shares as share
+        on share.personal_weigh_in_id = personal.id and share.challenge_id = target_challenge_id
+      where personal.user_id = participant.user_id and personal.recorded_date <= baseline_date
+      order by personal.recorded_date desc
+      limit 1
+    ) as before_or_actual on
+      before_or_actual.recorded_date >= (participant.joined_at at time zone 'Europe/Bucharest')::date
+      and before_or_actual.last_saved_at >= participant.joined_at
+    left join lateral (
+      select personal.recorded_date, personal.weight_kg,
+        greatest(personal.created_at, personal.updated_at) as last_saved_at
+      from public.personal_weigh_ins as personal
+      join public.personal_weigh_in_group_shares as share
+        on share.personal_weigh_in_id = personal.id and share.challenge_id = target_challenge_id
+      where personal.user_id = participant.user_id
+        and personal.recorded_date between week_start and least(target_current_date, week_start + 1)
+      order by personal.recorded_date
+      limit 1
+    ) as after_sunday on before_or_actual.recorded_date < baseline_date
+    left join lateral (
+      select ((before_or_actual.weight_kg::double precision +
+        ((after_sunday.weight_kg::double precision - before_or_actual.weight_kg::double precision)
+          * (baseline_date - before_or_actual.recorded_date))
+        / (after_sunday.recorded_date - before_or_actual.recorded_date))
+        + 2.220446049250313e-16::double precision) * 20 as steps
+    ) as estimate on after_sunday.recorded_date is not null
+  ), candidates as (
+    select comparison.id, comparison.display_name, comparison.latest_date,
+      comparison.latest_weight - round(comparison.baseline_weight::numeric, 2) as weight_change,
+      comparison.estimated_baseline
+    from comparisons as comparison
+    where comparison.baseline_weight is not null
   ), counts as (
     select (select count(*) from active_participants) as active_count,
       (select count(*) from candidates) as eligible_count
   ), best_change as (
     select min(candidate.weight_change) as weight_change from candidates as candidate
   ), leaders as (
-    select candidate.display_name, candidate.latest_date
+    select candidate.id, candidate.display_name, candidate.latest_date, candidate.estimated_baseline
     from candidates as candidate
     cross join best_change as best
     where candidate.weight_change = best.weight_change
   ), leader_arrays as (
     select count(*) as count,
-      coalesce(array_agg(leader.display_name order by leader.display_name), array[]::text[]) as names,
-      coalesce(array_agg(leader.latest_date order by leader.display_name), array[]::date[]) as dates
+      coalesce(array_agg(leader.display_name order by leader.display_name, leader.id), array[]::text[]) as names,
+      coalesce(array_agg(leader.latest_date order by leader.display_name, leader.id), array[]::date[]) as dates,
+      coalesce(array_agg(leader.estimated_baseline order by leader.display_name, leader.id), array[]::boolean[]) as estimated_baselines
     from leaders as leader
   )
   select target_challenge_id, week_start, week_end, baseline_date,
@@ -309,7 +350,8 @@ begin
     case when counts.active_count <= 1 then array[]::date[] else leader_arrays.dates end,
     case when counts.active_count <= 1 then 'solo-challenge'
       when counts.eligible_count = 0 then 'no-eligible-candidates' else 'leaders' end,
-    case when counts.active_count > 1 then best.weight_change end
+    case when counts.active_count > 1 then best.weight_change end,
+    case when counts.active_count <= 1 then array[]::boolean[] else leader_arrays.estimated_baselines end
   from counts cross join leader_arrays cross join best_change as best;
 end;
 $$;

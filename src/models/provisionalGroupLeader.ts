@@ -8,6 +8,7 @@ export type ProvisionalGroupLeaderSummary = {
   eligibleParticipantCount: number
   leaderChangeKg: number | null
   leaderCount: number
+  leaderEstimatedBaselines: boolean[]
   leaderLatestDates: DateOnly[]
   leaderNames: string[]
   previousSunday: DateOnly

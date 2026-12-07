@@ -524,6 +524,7 @@ function mapGroupProgress(row: GroupProgressRow): GroupProgressSummary {
 function mapProvisionalGroupLeader(
   row: ProvisionalGroupLeaderRow,
   leaderChangeKg: number | null,
+  leaderEstimatedBaselines: boolean[] | null,
 ): ProvisionalGroupLeaderSummary {
   if (
     typeof row.challenge_id !== 'string' ||
@@ -545,6 +546,12 @@ function mapProvisionalGroupLeader(
       (row.state !== 'leaders' ||
         row.leader_count === 0 ||
         !Number.isFinite(leaderChangeKg))) ||
+    (leaderEstimatedBaselines !== null &&
+      (!Array.isArray(leaderEstimatedBaselines) ||
+        leaderEstimatedBaselines.length !== row.leader_count ||
+        leaderEstimatedBaselines.some(
+          (estimated) => typeof estimated !== 'boolean',
+        ))) ||
     !['leaders', 'no-eligible-candidates', 'solo-challenge'].includes(row.state)
   ) {
     throw new Error('Invalid provisional group leader response')
@@ -558,6 +565,9 @@ function mapProvisionalGroupLeader(
     eligibleParticipantCount: row.eligible_participant_count,
     leaderChangeKg,
     leaderCount: row.leader_count,
+    leaderEstimatedBaselines: leaderEstimatedBaselines
+      ? [...leaderEstimatedBaselines]
+      : row.leader_names.map(() => false),
     leaderLatestDates: [...row.leader_latest_dates],
     leaderNames: [...row.leader_names],
     previousSunday: row.previous_sunday,
@@ -1029,6 +1039,9 @@ export function createRepositories(client: DatabaseClient): Repositories {
               needsLegacy
                 ? null
                 : (versioned.data?.[0]?.leader_change_kg ?? null),
+              needsLegacy
+                ? null
+                : (versioned.data?.[0]?.leader_estimated_baselines ?? null),
             ),
           'provisional group leader',
         )

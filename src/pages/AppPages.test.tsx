@@ -173,6 +173,7 @@ function provisionalLeaderResponse({
   eligibleParticipantCount = 2,
   leaderNames = ['Ava', 'Ben'],
   leaderChangeKg = null,
+  leaderEstimatedBaselines,
   state = 'leaders',
 }: {
   activeParticipantCount?: number
@@ -180,6 +181,7 @@ function provisionalLeaderResponse({
   eligibleParticipantCount?: number
   leaderNames?: string[]
   leaderChangeKg?: number | null
+  leaderEstimatedBaselines?: boolean[]
   state?: 'leaders' | 'no-eligible-candidates' | 'solo-challenge'
 } = {}) {
   const currentDate = weeklyCurrentDate()
@@ -193,6 +195,8 @@ function provisionalLeaderResponse({
       eligible_participant_count: eligibleParticipantCount,
       leader_count: leaderNames.length,
       leader_change_kg: leaderChangeKg,
+      leader_estimated_baselines:
+        leaderEstimatedBaselines ?? leaderNames.map(() => false),
       leader_latest_dates: leaderNames.map(() => currentDate),
       leader_names: leaderNames,
       previous_sunday: week.previousSunday,
@@ -1186,7 +1190,9 @@ describe('HomePage', () => {
     )
     renderDashboard(<ProgressPage />, fetchMock, '/progress')
     expect(
-      await screen.findByText(/No one has both a saved check-in/),
+      await screen.findByText(
+        /No one has a shared check-in this week and an eligible baseline/,
+      ),
     ).toBeInTheDocument()
     cleanup()
 
@@ -1953,12 +1959,12 @@ describe('GroupDashboardPage', () => {
   })
 
   it.each([
-    [-0.5, '-0.5 kg'],
-    [0.5, '+0.5 kg'],
-    [0, '0 kg'],
+    [-0.5, '-0.5 kg', false],
+    [0.5, '+0.5 kg', true],
+    [0, '0 kg', false],
   ])(
     'shows Monday leader change %s independently of the finalized winner',
-    async (leaderChangeKg, expectedChange) => {
+    async (leaderChangeKg, expectedChange, estimated) => {
       vi.useFakeTimers({ shouldAdvanceTime: true })
       vi.setSystemTime(new Date('2026-12-07T08:00:00Z'))
       const currentSunday = mostRecentSunday()
@@ -2006,6 +2012,7 @@ describe('GroupDashboardPage', () => {
             eligibleParticipantCount: 1,
             leaderNames: ['Owner'],
             leaderChangeKg,
+            leaderEstimatedBaselines: [estimated],
           }),
         )
       fetchMock.mockImplementation((input: RequestInfo | URL) =>
@@ -2046,12 +2053,16 @@ describe('GroupDashboardPage', () => {
       })
       expect(leaders).toHaveTextContent('Owner')
       expect(leaders).toHaveTextContent(expectedChange)
+      if (estimated) expect(leaders).toHaveTextContent('estimated baseline')
+      else expect(leaders).not.toHaveTextContent('estimated baseline')
+
       expect(leaders).not.toHaveTextContent('Previous winner')
       const finalized = await screen.findByRole('region', {
         name: 'Last week’s winner',
       })
       expect(finalized).toHaveTextContent('Previous winner')
       expect(finalized).not.toHaveTextContent(expectedChange)
+      expect(finalized).not.toHaveTextContent('estimated baseline')
       expect(screen.getByText('7–14 Dec 2026')).toBeInTheDocument()
       expect(screen.queryByText(/No award was given/)).not.toBeInTheDocument()
       expect(

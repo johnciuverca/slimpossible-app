@@ -743,6 +743,7 @@ async function installGroupFixtures(
             eligible_participant_count: 2,
             leader_count: 2,
             leader_change_kg: -0.5,
+            leader_estimated_baselines: [true, false],
             leader_latest_dates: [
               body.target_current_date,
               body.target_current_date,
@@ -3445,6 +3446,15 @@ for (const viewport of [
     ).toBeVisible()
     await expect(liveCard).toContainText('7–14 Dec 2026')
     await expect(liveCard).toContainText('Dec 6, 2026')
+    const leaders = liveCard.getByRole('list', { name: 'Provisional leaders' })
+    await expect(
+      leaders.getByRole('listitem').filter({ hasText: 'Ava' }),
+    ).toContainText('-0.5 kg (estimated baseline)')
+    await expect(
+      leaders.getByRole('listitem').filter({ hasText: 'Ben' }),
+    ).not.toContainText('estimated baseline')
+    await expect(winnerList).not.toContainText('estimated baseline')
+
     await expect(liveCard).toContainText(
       'Sunday check-in: Dec 13, 2026 · 20:00 cutoff',
     )
