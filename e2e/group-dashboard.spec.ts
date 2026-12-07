@@ -45,6 +45,7 @@ async function installGroupFixtures(
     participantAvatars?: boolean
     finalizedWeeklyResultForPrimaryGroup?: boolean
     finalizedSunday?: string
+    singleProvisionalLeader?: boolean
     weeklyResultMode?: 'finalized' | 'unfinished' | 'error' | 'pending'
     ownSundayRecorded?: boolean
     groupName?: string
@@ -732,6 +733,11 @@ async function installGroupFixtures(
         -mondayOffset,
       )
       const previousSunday = shiftDate(currentWeekStart, -1)
+      const names = options.singleProvisionalLeader
+        ? ['Ava']
+        : body.target_challenge_id === challengeId
+          ? ['Ava', 'Ben']
+          : ['Jo', 'Kim']
       await route.fulfill({
         contentType: 'application/json',
         body: JSON.stringify([
@@ -740,18 +746,12 @@ async function installGroupFixtures(
             challenge_id: body.target_challenge_id,
             current_week_end: shiftDate(currentWeekStart, 6),
             current_week_start: currentWeekStart,
-            eligible_participant_count: 2,
-            leader_count: 2,
-            leader_change_kg: -0.5,
-            leader_estimated_baselines: [true, false],
-            leader_latest_dates: [
-              body.target_current_date,
-              body.target_current_date,
-            ],
-            leader_names:
-              body.target_challenge_id === challengeId
-                ? ['Ava', 'Ben']
-                : ['Jo', 'Kim'],
+            eligible_participant_count: names.length,
+            leader_count: names.length,
+            leader_change_kg: options.singleProvisionalLeader ? 0.2 : -0.5,
+            leader_estimated_baselines: names.map((_, index) => index === 0),
+            leader_latest_dates: names.map(() => body.target_current_date),
+            leader_names: names,
             previous_sunday: previousSunday,
             state: 'leaders',
             leader_email: 'private@example.invalid',
@@ -3388,6 +3388,79 @@ for (const viewport of [
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBeLessThanOrEqual(viewport.width)
+  })
+
+  test(`single provisional leader fits the weekly card on ${viewport.label}`, async ({
+    page,
+  }) => {
+    await page.clock.install({ time: new Date('2026-12-07T08:30:00Z') })
+    await page.setViewportSize({ width: viewport.width, height: 900 })
+    await installGroupFixtures(
+      page,
+      false,
+      false,
+      false,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        singleProvisionalLeader: true,
+        weeklyResultMode: 'finalized',
+        finalizedSunday: '2026-12-06',
+      },
+    )
+    await page.goto('/e2e/fixtures/today-harness.html?scenario=group')
+    await page.getByRole('link', { name: 'Weekly results' }).click()
+    const card = page.getByRole('region', { name: 'Provisional leader' })
+    const heading = card.getByRole('heading', { name: 'Provisional leader' })
+    const row = card.getByRole('listitem')
+    await expect(row).toHaveCount(1)
+    await expect(row).toContainText('Ava')
+    await expect(row).toContainText('+0.2 kg (estimated baseline)')
+    await expect(row).toContainText('Latest check-in Dec 7, 2026')
+    await expect(card).not.toContainText('Current provisional leader')
+    await expect(
+      page.getByRole('region', { name: 'Last week’s winners' }),
+    ).toContainText('Ben')
+    if (viewport.width >= 1000) {
+      const items = [
+        heading,
+        row.getByText('Ava', { exact: true }),
+        row.getByText('+0.2 kg', { exact: false }).first(),
+        row.getByText('Latest check-in', { exact: false }).first(),
+      ]
+      const boxes = await Promise.all(items.map((item) => item.boundingBox()))
+      const topEdges = boxes.map((box) => box!.y)
+      expect(Math.max(...topEdges) - Math.min(...topEdges)).toBeLessThan(12)
+      for (let index = 1; index < boxes.length; index += 1) {
+        expect(boxes[index]!.x).toBeGreaterThan(boxes[index - 1]!.x)
+      }
+    } else {
+      await page.setViewportSize({ width: 320, height: 760 })
+      await expect(
+        row.getByText('Latest check-in', { exact: false }),
+      ).toBeVisible()
+      expect(
+        await row.evaluate((element) => element.scrollWidth),
+      ).toBeLessThanOrEqual(
+        await row.evaluate((element) => element.clientWidth),
+      )
+      const cardBox = (await card.boundingBox())!
+      const rowBox = (await row.boundingBox())!
+      expect(cardBox.x).toBeGreaterThanOrEqual(0)
+      expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(320)
+      expect(rowBox.x).toBeGreaterThan(cardBox.x)
+      expect(rowBox.x + rowBox.width).toBeLessThan(cardBox.x + cardBox.width)
+    }
+    await card.screenshot({
+      path: test
+        .info()
+        .outputPath(
+          `single-provisional-leader-${page.viewportSize()?.width}.png`,
+        ),
+    })
   })
 
   test(`Sunday cutoff closes live leaders and Monday advances both views on ${viewport.label}`, async ({

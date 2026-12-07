@@ -2147,6 +2147,51 @@ export function GroupDashboardPage() {
         )
   }
 
+  const singleProvisionalLeader =
+    !currentWeekLocked &&
+    data?.provisionalLeaderState === 'ready' &&
+    provisionalLeader?.state === 'leaders' &&
+    provisionalLeader.leaderCount === 1
+  const provisionalLeaderEntries =
+    provisionalLeader?.state === 'leaders' ? (
+      <ul
+        aria-label="Provisional leaders"
+        className={
+          singleProvisionalLeader ? 'min-w-0 max-w-full' : 'mt-2 space-y-2'
+        }
+      >
+        {provisionalLeader.leaderNames.map((name, index) => (
+          <li
+            className={`flex flex-wrap items-baseline gap-y-1 rounded-xl bg-white/80 ${singleProvisionalLeader ? 'gap-x-3 px-2 py-1' : 'justify-between gap-x-4 px-4 py-3'}`}
+            key={`${name}-${index}`}
+          >
+            <span className="min-w-0 break-words font-semibold text-slate-950">
+              {name}
+            </span>
+            {provisionalLeader.leaderChangeKg !== null ? (
+              <span className="font-semibold text-slate-950">
+                {formatProvisionalLeaderChange(
+                  provisionalLeader.leaderChangeKg,
+                )}
+                {provisionalLeader.leaderEstimatedBaselines[index] ? (
+                  <span className="text-xs font-normal">
+                    {' '}
+                    (estimated baseline)
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
+            <span className="text-sm text-slate-600">
+              Latest check-in{' '}
+              <time dateTime={provisionalLeader.leaderLatestDates[index]}>
+                {formatDate(provisionalLeader.leaderLatestDates[index])}
+              </time>
+            </span>
+          </li>
+        ))}
+      </ul>
+    ) : null
+
   return (
     <section
       className="group-workspace mx-auto w-full space-y-4"
@@ -2267,12 +2312,17 @@ export function GroupDashboardPage() {
                         </time>
                         {' · '}20:00 cutoff
                       </p>
-                      <h2
-                        className="mt-2 text-xl font-bold text-slate-950"
-                        id="provisional-leader-heading"
-                      >
-                        Provisional leader
-                      </h2>
+                      <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-2">
+                        <h2
+                          className="text-xl font-bold text-slate-950"
+                          id="provisional-leader-heading"
+                        >
+                          Provisional leader
+                        </h2>
+                        {singleProvisionalLeader
+                          ? provisionalLeaderEntries
+                          : null}
+                      </div>
                       {currentWeekLocked ? (
                         <p className="mt-4 text-sm text-slate-700">
                           The Sunday cutoff has passed. The next provisional
@@ -2301,62 +2351,21 @@ export function GroupDashboardPage() {
                             </time>
                             .
                           </p>
-                          <p className="mt-4 text-lg font-bold text-slate-950">
-                            {provisionalLeader.leaderCount > 1
-                              ? 'Shared provisional leaders'
-                              : 'Current provisional leader'}
-                          </p>
-                          <ul
-                            aria-label="Provisional leaders"
-                            className="mt-2 space-y-2"
-                          >
-                            {provisionalLeader.leaderNames.map(
-                              (name, index) => (
-                                <li
-                                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-xl bg-white/80 px-4 py-3"
-                                  key={`${name}-${index}`}
-                                >
-                                  <span className="font-semibold text-slate-950">
-                                    {name}
-                                  </span>
-                                  {provisionalLeader.leaderChangeKg !== null ? (
-                                    <span className="font-semibold text-slate-950">
-                                      {formatProvisionalLeaderChange(
-                                        provisionalLeader.leaderChangeKg,
-                                      )}
-                                      {provisionalLeader
-                                        .leaderEstimatedBaselines[index] ? (
-                                        <span className="text-xs font-normal">
-                                          {' '}
-                                          (estimated baseline)
-                                        </span>
-                                      ) : null}
-                                    </span>
-                                  ) : null}
-                                  <span className="text-sm text-slate-600">
-                                    Latest check-in{' '}
-                                    <time
-                                      dateTime={
-                                        provisionalLeader.leaderLatestDates[
-                                          index
-                                        ]
-                                      }
-                                    >
-                                      {formatDate(
-                                        provisionalLeader.leaderLatestDates[
-                                          index
-                                        ],
-                                      )}
-                                    </time>
-                                  </span>
-                                </li>
-                              ),
-                            )}
-                          </ul>
+                          {provisionalLeader.leaderCount > 1 ? (
+                            <p className="mt-4 text-lg font-bold text-slate-950">
+                              Shared provisional leaders
+                            </p>
+                          ) : null}
+                          {singleProvisionalLeader
+                            ? null
+                            : provisionalLeaderEntries}
                           <p className="mt-3 text-sm leading-6 text-slate-700">
                             {provisionalLeader.eligibleParticipantCount} of{' '}
                             {provisionalLeader.activeParticipantCount} active
-                            members qualify for comparison. Ties are shared.
+                            members qualify for comparison.
+                            {provisionalLeader.leaderCount > 1
+                              ? ' Ties are shared.'
+                              : ''}
                           </p>
                         </>
                       ) : provisionalLeader?.state ===
