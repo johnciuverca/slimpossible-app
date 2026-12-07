@@ -10,6 +10,7 @@ export type ChartWeightPointSelection = {
 type ChartWeightPointEditorProps = {
   onClose: () => void
   onDuplicateDate?: (date: string) => void
+  onDeleted?: () => void
   onSaved: () => void
   point: ChartWeightPointSelection | null
   requiredSharedChallengeId?: string
@@ -21,6 +22,7 @@ type ChartWeightPointEditorProps = {
 export function ChartWeightPointEditor({
   onClose,
   onDuplicateDate,
+  onDeleted,
   onSaved,
   point,
   requiredSharedChallengeId,
@@ -68,6 +70,7 @@ export function ChartWeightPointEditor({
       estimateNotice={estimateNotice}
       onClose={onClose}
       onSaved={onSaved}
+      onDeleted={onDeleted}
       onDuplicateDate={onDuplicateDate}
     />
   )

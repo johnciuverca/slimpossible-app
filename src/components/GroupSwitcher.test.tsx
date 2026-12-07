@@ -135,7 +135,7 @@ it('keeps the verified name during same-account loading and hides it on account 
   )
   expect(screen.getByRole('link', { name: 'Group' })).toHaveAttribute(
     'href',
-    '/group',
+    '/group?challenge=second&tab=overview',
   )
   expect(
     screen.queryByRole('link', { name: 'Open group: First group' }),
@@ -144,7 +144,7 @@ it('keeps the verified name during same-account loading and hides it on account 
 it('does not show a remembered group name on cold load before authorization resolves', () => {
   window.localStorage.setItem('slimpossible:last-authorized-group', 'first')
   const view = setup('/dashboard', true, '', [], 'account-one')
-  expect(screen.getByRole('link', { name: 'Group' })).toBeVisible()
+  expect(screen.getByRole('button', { name: /^Group$/ })).toBeVisible()
   expect(
     screen.queryByRole('link', { name: 'Open group: First group' }),
   ).toBeNull()

@@ -362,20 +362,37 @@ describe('challenge and participant persistence', () => {
       throw new Error('Expected local persistence without public configuration')
     }
 
-    const first = await persistence.repositories.personalWeighIns.save(
-      'member-1',
-      {
-        date: '2026-10-06',
-        note: 'Private note',
-        sharedChallengeIds: [],
-        weightKg: 82.4,
-      },
-    )
-    expect(first.state).toBe('success')
+    const repository = persistence.repositories.personalWeighIns
+    const original = {
+      date: '2026-10-06',
+      note: 'Private note',
+      sharedChallengeIds: [],
+      weightKg: 82.4,
+    }
+    const first = await repository.save('member-1', original)
+    if (first.state !== 'success')
+      throw new Error('Expected first save to succeed')
+
+    for (const duplicate of [
+      original,
+      { ...original, note: 'Unconfirmed edit', weightKg: 81 },
+    ]) {
+      await expect(
+        repository.save('member-1', duplicate),
+      ).resolves.toMatchObject({
+        state: 'error',
+        error: { code: '23505' },
+      })
+    }
+    await expect(repository.listForUser('member-1')).resolves.toEqual({
+      state: 'success',
+      data: [first.data],
+    })
 
     const correction = await persistence.repositories.personalWeighIns.save(
       'member-1',
       {
+        id: first.data.id,
         date: '2026-10-06',
         note: 'Corrected private note',
         sharedChallengeIds: [],

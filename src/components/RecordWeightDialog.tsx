@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from './ui'
+import { DeleteWeightDialog } from './DeleteWeightDialog'
 import { UnsavedChangesDialog } from './UnsavedChangesDialog'
 import { focusAfterWeightMutation, trapDialogFocus } from './dialogFocus'
 import { useUnsavedNavigation } from './navigationSafety'
@@ -72,6 +73,7 @@ export function RecordWeightDialog({
   onDuplicateDate,
   onClose,
   onSaved,
+  onDeleted,
 }: {
   workspace: PersonalWorkspace
   entry?: PersonalWeighIn
@@ -81,6 +83,7 @@ export function RecordWeightDialog({
   onDuplicateDate?: (date: string) => void
   onClose: () => void
   onSaved: () => void
+  onDeleted?: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLElement | null>(null)
@@ -113,6 +116,8 @@ export function RecordWeightDialog({
   >({})
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const saveInFlight = useRef(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const initial = useRef(JSON.stringify(values))
   const sharingInitialized = useRef(workspace.contexts.state !== 'loading')
   useEffect(() => {
@@ -234,7 +239,7 @@ export function RecordWeightDialog({
   }, [])
 
   function dismiss() {
-    if (saving || !active.current) return
+    if (saveInFlight.current || !active.current) return
     if (JSON.stringify(values) !== initial.current) {
       setConfirmDiscard(true)
       return
@@ -256,7 +261,8 @@ export function RecordWeightDialog({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (
-      saving ||
+      saveInFlight.current ||
+      !active.current ||
       blocked ||
       workspace.personal.state !== 'ready' ||
       (entry && !workspace.personal.data.some(({ id }) => id === entry.id)) ||
@@ -267,7 +273,9 @@ export function RecordWeightDialog({
       !entry &&
       workspace.personal.data.some((saved) => saved.date === values.date)
     ) {
-      setError('A saved entry already uses that date. It has not been changed.')
+      setError(
+        'A saved entry already uses that date. Choose another date or open the saved entry to edit it.',
+      )
       onDuplicateDate?.(values.date)
       return
     }
@@ -295,6 +303,7 @@ export function RecordWeightDialog({
       )
     )
       return
+    saveInFlight.current = true
     setSaving(true)
     setError('')
     try {
@@ -309,10 +318,11 @@ export function RecordWeightDialog({
           result.state === 'error' && result.error.code === '23505'
         setError(
           duplicateDate
-            ? 'A saved entry now uses that date. It has not been changed.'
+            ? 'A saved entry now uses that date. Choose another date or open the saved entry to edit it.'
             : 'Your weigh-in could not be saved. No successful save was confirmed; try again.',
         )
         if (duplicateDate) onDuplicateDate?.(values.date)
+        saveInFlight.current = false
         setSaving(false)
         return
       }
@@ -322,6 +332,7 @@ export function RecordWeightDialog({
       focusAfterWeightMutation(trigger.current, onSaved)
     } catch {
       if (active.current) {
+        saveInFlight.current = false
         setError('Your weigh-in could not be saved. Try again.')
         setSaving(false)
       }
@@ -440,7 +451,31 @@ export function RecordWeightDialog({
             {error}
           </p>
         ) : null}
+        {entry && onDeleted ? (
+          <div className="mt-3 flex justify-end">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={saving}
+              onClick={() => setConfirmDelete(true)}
+            >
+              Delete
+            </Button>
+          </div>
+        ) : null}
       </dialog>
+      {confirmDelete && entry && onDeleted ? (
+        <DeleteWeightDialog
+          workspace={workspace}
+          entry={entry}
+          onClose={() => setConfirmDelete(false)}
+          onDeleted={() => {
+            setConfirmDelete(false)
+            dismiss()
+            onDeleted()
+          }}
+        />
+      ) : null}
       {confirmDiscard ? (
         <UnsavedChangesDialog
           onStay={() => setConfirmDiscard(false)}

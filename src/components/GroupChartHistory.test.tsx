@@ -98,25 +98,19 @@ describe('Group chart history', () => {
     expect(estimateCard).toHaveClass(
       'border',
       'border-dashed',
-      'border-slate-700',
-      'bg-slate-800',
+      'border-slate-500',
+      'bg-slate-50',
     )
-    expect(estimateCard).toHaveTextContent('89.25 kg')
-    expect(estimateCard?.querySelector('[title="89.25 kg"]')).toHaveClass(
-      'font-normal',
-      'text-slate-100',
-    )
+    expect(estimateCard).toHaveTextContent('89.25')
+    expect(estimateCard).toHaveTextContent('Estimated89.25')
     expect(estimateCard).not.toHaveTextContent('Record weight')
     const table = screen.getByRole('table', {
       name: 'Shared group weight history',
     })
     const actualWeight = table.querySelector('[title="88.5 kg"]')
-    expect(actualWeight).toHaveClass('font-bold', 'text-[18px]', 'text-center')
-    expect(actualWeight).toHaveAttribute('data-record-value', '')
-    expect(actualWeight?.closest('.record-weight-box')).toHaveClass(
-      '!border-solid',
-      '!border-slate-700',
-    )
+    expect(actualWeight).toHaveClass('font-bold', 'text-[11px]', 'md:text-xs')
+    expect(actualWeight).toHaveAttribute('data-record-value', 'true')
+    expect(actualWeight?.parentElement).toHaveClass('flex-col')
     expect(within(table).getAllByRole('row')).toHaveLength(4)
   })
 
@@ -157,9 +151,7 @@ describe('Group chart history', () => {
       const layout = pair.querySelector<HTMLElement>(
         '[data-record-pair-layout]',
       )!
-      const card = layout.querySelector<HTMLElement>(
-        '[class~="record-weight-box"]',
-      )!
+      const card = layout.querySelector<HTMLElement>('[data-record-value]')!
       const changeContainer = layout.querySelector<HTMLElement>(
         '[data-record-comparison]',
       )!
@@ -168,8 +160,8 @@ describe('Group chart history', () => {
         pair,
         layout,
         card,
-        value: card.querySelector<HTMLElement>(':scope > span')!,
-        change: changeContainer.querySelector<HTMLElement>('span')!,
+        value: card,
+        change: changeContainer,
         changeContainer,
       }
     }
@@ -179,44 +171,81 @@ describe('Group chart history', () => {
     expect(first.change).toHaveTextContent('—')
     expect(first.change.closest('[data-record-pair]')).toBe(first.pair)
     expect(first.pair.parentElement).toBe(first.cell)
-    expect(first.card.parentElement).toBe(first.layout)
-    expect(first.changeContainer.parentElement).toBe(first.layout)
-    expect(first.pair).toHaveClass(
-      'rounded-xl',
-      'border',
-      'border-slate-700',
-      'bg-slate-800',
-    )
-    expect(first.layout).toHaveClass('grid')
-    expect(first.card).toHaveClass('bg-slate-900', '!border-slate-700')
-    expect(first.change).toHaveClass('text-ink')
-    expect(first.changeContainer).toHaveClass('text-center')
+    expect(
+      first.changeContainer.parentElement?.closest('[data-record-pair-layout]'),
+    ).toBe(first.layout)
+    expect(first.pair).toHaveClass('w-full')
+    expect(first.layout).toHaveClass('flex', 'flex-col')
+    expect(first.change).toHaveClass('text-ink-muted')
+    expect(first.changeContainer).toHaveClass('text-ink-muted')
 
     const loss = comparison('2026-09-02')
     expect(loss.value).toHaveClass('text-forest-800')
-    expect(loss.change).toHaveTextContent('-0.75 kg')
+    expect(loss.change).toHaveTextContent('-0.75')
     expect(loss.change).toHaveClass('text-forest-800')
-    expect(loss.changeContainer).toHaveClass('text-center')
 
     const gain = comparison('2026-09-03')
     expect(gain.value).toHaveClass('text-record-gain')
-    expect(gain.change).toHaveTextContent('+1.25 kg')
+    expect(gain.change).toHaveTextContent('+1.25')
     expect(gain.change).toHaveClass('text-record-gain')
-    expect(gain.changeContainer).toHaveClass('text-center')
 
     const unchanged = comparison('2026-09-04')
     expect(unchanged.value).toHaveClass('text-ink')
-    expect(unchanged.change).toHaveTextContent('0 kg')
+    expect(unchanged.change).toHaveTextContent('0')
     expect(unchanged.change).toHaveClass('text-ink')
-    expect(unchanged.changeContainer).toHaveClass('text-center')
 
     const roundedZero = comparison('2026-09-05')
     expect(roundedZero.value).toHaveClass('text-ink')
-    expect(roundedZero.change).toHaveTextContent('0 kg')
-    expect(roundedZero.change).not.toHaveTextContent('-0 kg')
+    expect(roundedZero.change).toHaveTextContent('0')
+    expect(roundedZero.change).not.toHaveTextContent('-0')
     expect(table).not.toHaveTextContent('Previous shared entry')
     expect(load).toHaveBeenCalledTimes(1)
     expect(load).toHaveBeenCalledWith('group')
+  })
+
+  it('keeps four member columns compact, identifies members, and orders dates newest first', async () => {
+    const members = ['Ava', 'Nora', 'Mia', 'Lena']
+    const entries = members.flatMap((displayName, index) => [
+      {
+        memberKey: String(index),
+        displayName,
+        date: '2026-09-01',
+        weightKg: 90 - index,
+      },
+      {
+        memberKey: String(index),
+        displayName,
+        date: '2026-09-03',
+        weightKg: 89 - index,
+      },
+    ])
+    render(
+      <GroupChartHistory
+        challengeId="group"
+        viewerId="viewer"
+        persistence={persistence(
+          vi.fn().mockResolvedValue({ state: 'success', data: entries }),
+        )}
+        refreshVersion={0}
+        view="records"
+      />,
+    )
+    const table = await screen.findByRole('table', {
+      name: 'Shared group weight history',
+    })
+    const headers = within(table).getAllByRole('columnheader')
+    expect(headers).toHaveLength(5)
+    for (const member of members)
+      expect(
+        within(headers[members.indexOf(member) + 1]).getByRole('button', {
+          name: `Show Records for ${member}`,
+        }),
+      ).toBeVisible()
+    const dates = within(table)
+      .getAllByRole('rowheader')
+      .map((header) => header.getAttribute('aria-label'))
+    expect(dates).toEqual(['2026-09-03', '2026-09-02', '2026-09-01'])
+    expect(table).toHaveStyle({ minWidth: 'max(100%, 352px)' })
   })
 
   it('lists challenge members, omits target references, and styles each trend with its series', async () => {
@@ -1095,7 +1124,7 @@ describe('Group chart history', () => {
     expect(
       within(
         screen.getByRole('region', {
-          name: 'Group record history',
+          name: 'Group Records',
         }),
       ).queryByRole('img'),
     ).not.toBeInTheDocument()

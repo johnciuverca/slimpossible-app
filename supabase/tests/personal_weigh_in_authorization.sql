@@ -116,7 +116,7 @@ begin
     null, current_date - 21, 91, null, '{}'::uuid[]
   );
   select id into correction_entry from public.save_personal_weigh_in(
-    null, current_date - 21, 90.5, null, '{}'::uuid[]
+    second_entry, current_date - 21, 90.5, null, '{}'::uuid[]
   );
   select count(*)::integer into row_count from public.personal_weigh_ins
   where user_id = member_id and recorded_date = current_date - 21
