@@ -4538,7 +4538,7 @@ test.describe('group chart weigh-in dots', () => {
     await expect(edit.getByLabel('Private note (optional)')).toHaveValue(
       'Private date collision must stay private',
     )
-    await expect(edit.getByLabel('E2E authorized group')).toBeChecked()
+    await expect(edit.getByLabel('E2E authorized group')).not.toBeChecked()
     await expect(edit.getByLabel('Second authorized group')).toBeChecked()
 
     await expect(edit.getByText(/matches a saved personal entry/)).toBeVisible()
@@ -4560,8 +4560,9 @@ test.describe('group chart weigh-in dots', () => {
     await expect(reopened.getByLabel('Private note (optional)')).toHaveValue(
       'Private date collision must stay private',
     )
-    await expect(reopened.getByLabel('E2E authorized group')).toBeChecked()
+    await expect(reopened.getByLabel('E2E authorized group')).not.toBeChecked()
     await expect(reopened.getByLabel('Second authorized group')).toBeChecked()
+    await reopened.getByLabel('E2E authorized group').check()
     await reopened.getByLabel('Weight in kg').fill('84.5')
     await reopened.getByRole('button', { name: 'Update weight' }).click()
     await expect(reopened).toHaveCount(0)
@@ -4631,7 +4632,7 @@ test.describe('group chart weigh-in dots', () => {
     const edit = page.getByRole('dialog', { name: 'Edit weight' })
     await expect(edit.getByLabel('Date')).toHaveValue('2026-09-21')
     await expect(edit.getByLabel('Weight in kg')).toHaveValue('84.25')
-    await expect(edit.getByLabel('E2E authorized group')).toBeChecked()
+    await expect(edit.getByLabel('E2E authorized group')).not.toBeChecked()
     await expect(edit.getByLabel('Second authorized group')).toBeChecked()
     await edit.getByRole('button', { name: 'Close' }).click()
     await expect(edit).toHaveCount(0)
@@ -4751,10 +4752,13 @@ test.describe('group chart weigh-in dots', () => {
     await expect(
       recoveredEdit.getByLabel('Private note (optional)'),
     ).toHaveValue('Private date collision must stay private')
-    await expect(recoveredEdit.getByLabel('E2E authorized group')).toBeChecked()
+    await expect(
+      recoveredEdit.getByLabel('E2E authorized group'),
+    ).not.toBeChecked()
     await expect(
       recoveredEdit.getByText(/matches a saved personal entry/),
     ).toBeVisible()
+    await recoveredEdit.getByLabel('E2E authorized group').check()
     await recoveredEdit.getByLabel('Weight in kg').fill('84.5')
     await recoveredEdit.getByRole('button', { name: 'Update weight' }).click()
     await expect(recoveredEdit).toHaveCount(0)

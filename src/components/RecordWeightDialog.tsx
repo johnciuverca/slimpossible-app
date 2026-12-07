@@ -95,21 +95,23 @@ export function RecordWeightDialog({
     entry?.sharedChallengeIds.some((id) => !eligibleIds.has(id)) ?? false
   const blocked =
     workspace.contexts.state !== 'ready' && !!entry?.sharedChallengeIds.length
+  const { contexts, personal } = workspace
+  const defaultReady =
+    contexts.state !== 'loading' &&
+    (preselectSharedChallengeId ||
+      groups.length < 2 ||
+      personal.state !== 'loading')
+  const history = personal.state === 'ready' ? personal.data : undefined
   const [values, setValues] = useState<PersonalWeighInFormValues>({
     date: entry?.date ?? initialValues?.date ?? personalWeighInToday(),
     weightKg: entry ? String(entry.weightKg) : (initialValues?.weightKg ?? ''),
     note: entry?.note ?? initialValues?.note ?? '',
-    sharedChallengeIds: [
-      ...new Set([
-        ...(entry?.sharedChallengeIds ??
-          initialValues?.sharedChallengeIds ??
-          (preselectSharedChallengeId ? [] : defaultNewWeighInShares(groups))),
-        ...(preselectSharedChallengeId &&
-        eligibleIds.has(preselectSharedChallengeId)
-          ? [preselectSharedChallengeId]
-          : []),
-      ]),
-    ],
+    sharedChallengeIds:
+      entry?.sharedChallengeIds ??
+      initialValues?.sharedChallengeIds ??
+      (defaultReady && contexts.state === 'ready'
+        ? defaultNewWeighInShares(groups, history, preselectSharedChallengeId)
+        : []),
   })
   const [errors, setErrors] = useState<
     Partial<Record<keyof PersonalWeighInFormValues, string>>
@@ -119,32 +121,28 @@ export function RecordWeightDialog({
   const saveInFlight = useRef(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const initial = useRef(JSON.stringify(values))
-  const sharingInitialized = useRef(workspace.contexts.state !== 'loading')
+  const sharingInitialized = useRef(
+    Boolean(entry || initialValues?.sharedChallengeIds || defaultReady),
+  )
   useEffect(() => {
-    if (sharingInitialized.current || workspace.contexts.state === 'loading')
-      return
+    if (sharingInitialized.current || !defaultReady) return
     sharingInitialized.current = true
-    if (entry || workspace.contexts.state !== 'ready') return
-    const sharedChallengeIds = [
-      ...new Set([
-        ...(initialValues?.sharedChallengeIds ??
-          (preselectSharedChallengeId ? [] : defaultNewWeighInShares(groups))),
-        ...(preselectSharedChallengeId &&
-        groups.some(({ id }) => id === preselectSharedChallengeId)
-          ? [preselectSharedChallengeId]
-          : []),
-      ]),
-    ]
+    if (contexts.state !== 'ready') return
+    const sharedChallengeIds = defaultNewWeighInShares(
+      groups,
+      history,
+      preselectSharedChallengeId,
+    )
     initial.current = JSON.stringify({
       ...JSON.parse(initial.current),
       sharedChallengeIds,
     })
     setValues((current) => ({ ...current, sharedChallengeIds }))
   }, [
-    workspace.contexts.state,
+    contexts.state,
+    defaultReady,
     groups,
-    entry,
-    initialValues,
+    history,
     preselectSharedChallengeId,
   ])
   const [confirmDiscard, setConfirmDiscard] = useState(false)
@@ -303,6 +301,7 @@ export function RecordWeightDialog({
       )
     )
       return
+    sharingInitialized.current = true
     saveInFlight.current = true
     setSaving(true)
     setError('')
@@ -432,6 +431,8 @@ export function RecordWeightDialog({
               submitLabel={entry ? 'Update weight' : 'Save weight'}
               compactMobile
               onChange={(field, value) => {
+                if (field === 'sharedChallengeIds')
+                  sharingInitialized.current = true
                 setValues((current) =>
                   field === 'sharedChallengeIds'
                     ? {

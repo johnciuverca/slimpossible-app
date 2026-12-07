@@ -143,3 +143,76 @@ it('offers deletion inside an existing entry editor with the established confirm
   fireEvent.click(within(confirmation).getByRole('button', { name: 'Cancel' }))
   expect(props.onDeleted).not.toHaveBeenCalled()
 })
+
+const other = createChallengeFixture({ id: 'other', name: 'Other group' })
+const sharedHistory = (shares: string[][]) =>
+  shares.map((sharedChallengeIds, index) => ({
+    id: String(index),
+    date: `2026-11-${20 + index}`,
+    weightKg: 80,
+    sharedChallengeIds,
+  }))
+
+it.each([
+  { shares: [['eligible']], expected: false },
+  {
+    shares: [
+      ['eligible', 'other'],
+      ['eligible', 'other'],
+    ],
+    expected: false,
+  },
+  { shares: [['eligible', 'other'], ['eligible']], expected: true },
+])(
+  'defaults Dashboard sharing only for a unique leader with two records ($expected)',
+  ({ shares, expected }) => {
+    const ready = workspace('ready', [group, other])
+    ready.personal.data = sharedHistory(shares)
+    render(
+      <RecordWeightDialog
+        workspace={ready}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    )
+    const eligible = screen.getByRole('checkbox', { name: group.name })
+    if (expected) expect(eligible).toBeChecked()
+    else expect(eligible).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: other.name })).not.toBeChecked()
+  },
+)
+
+it('preserves a manual opt-out when Dashboard history arrives late', () => {
+  const ready = workspace('ready', [group, other])
+  ready.personal.data = sharedHistory([['eligible'], ['eligible']])
+  const props = { onClose: vi.fn(), onSaved: vi.fn() }
+  const { rerender } = render(
+    <RecordWeightDialog
+      {...props}
+      workspace={{
+        ...ready,
+        personal: { ...ready.personal, data: [], state: 'loading' },
+      }}
+    />,
+  )
+  const choice = screen.getByRole('checkbox', { name: group.name })
+  fireEvent.click(choice)
+  fireEvent.click(choice)
+  rerender(<RecordWeightDialog {...props} workspace={ready} />)
+  expect(choice).not.toBeChecked()
+})
+
+it('prefers the eligible Group context over Dashboard history for a new draft', () => {
+  const ready = workspace('ready', [group, other])
+  ready.personal.data = sharedHistory([['eligible'], ['eligible']])
+  render(
+    <RecordWeightDialog
+      workspace={ready}
+      preselectSharedChallengeId={other.id}
+      onClose={vi.fn()}
+      onSaved={vi.fn()}
+    />,
+  )
+  expect(screen.getByRole('checkbox', { name: other.name })).toBeChecked()
+  expect(screen.getByRole('checkbox', { name: group.name })).not.toBeChecked()
+})
