@@ -2358,9 +2358,7 @@ body {
     line-height: 1.1;
     overflow-wrap: anywhere;
   }
-  .group-workspace
-    .group-overview-stats
-    [role='group'][aria-label='This week’s winners'] {
+  .group-workspace .group-overview-stats .group-overview-weekly-result {
     gap: 2px 0.5rem;
     padding-inline: 0.25rem;
     font-size: 0.75rem;
