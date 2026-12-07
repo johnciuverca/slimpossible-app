@@ -60,6 +60,18 @@ describe('Group chart history', () => {
                 date: '2026-09-20',
                 weightKg: 79.5,
               },
+              {
+                memberKey: 'b',
+                displayName: 'Ben',
+                date: '2026-08-03',
+                weightKg: 82,
+              },
+              {
+                memberKey: 'b',
+                displayName: 'Ben',
+                date: '2026-08-04',
+                weightKg: 81,
+              },
             ],
           }),
         )}
@@ -91,7 +103,29 @@ describe('Group chart history', () => {
       }),
     ).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: 'Ben' }))
-    expect(screen.getByText('Ben · shared with this group only')).toBeVisible()
+    expect(
+      screen.queryByText('Ben · shared with this group only'),
+    ).not.toBeInTheDocument()
+    const benChart = screen.getByRole('img', {
+      name: 'Weight (kg) — shared group history',
+    })
+    const benWeeklySummary = benChart.querySelector(
+      'circle[data-point-kind="weekly-summary"][data-series-id="b"][data-date="2026-08-03"]',
+    )
+    expect(benWeeklySummary).toBeInTheDocument()
+    expect(
+      benChart.querySelector('circle[data-series-id="a"][data-chart-point]'),
+    ).toBeNull()
+    fireEvent.click(benWeeklySummary!)
+    fireEvent.click(screen.getByRole('button', { name: 'Expand week' }))
+    expect(
+      benChart.querySelector(
+        'circle[data-point-kind="recorded"][data-series-id="b"][data-date="2026-08-03"]',
+      ),
+    ).toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Back to weekly averages' }),
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Show last 1 week' }))
     expect(
       screen.getByRole('button', { name: 'Show last 1 week' }),

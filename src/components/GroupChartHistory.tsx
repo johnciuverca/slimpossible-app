@@ -156,7 +156,9 @@ export function GroupChartHistory({
   const series = selectedKey
     ? allSeries.filter((member) => member.memberKey === selectedKey)
     : allSeries
-  const chartViewBoxHeight = 266 + Math.max(0, series.length - 1) * 12
+  const chartViewBoxHeight = compactChartPresentation
+    ? 266
+    : 266 + Math.max(0, series.length - 1) * 12
   const choices = [{ memberKey: '', label: 'All members' }, ...allSeries]
   const selectedIndex = choices.findIndex(
     (member) => member.memberKey === selectedKey,
@@ -403,7 +405,7 @@ export function GroupChartHistory({
                       : 'Group chart and weigh-in history'}
               </h2>
             ) : null}
-            {selectedKey ? (
+            {selectedKey && !compactChartPresentation ? (
               <p className="mt-2 font-semibold">
                 {series[0].label} · shared with this group only
               </p>
@@ -446,10 +448,10 @@ export function GroupChartHistory({
                       className={`${compactChartPresentation ? 'mt-0' : 'mt-4'} min-w-0 focus-visible:outline-2 focus-visible:outline-emerald-700`}
                     >
                       <SharedWeightChart
-                        compactOlderHistory={!selectedKey}
+                        compactOlderHistory
                         showRangeSummary={false}
                         title="Weight (kg) — shared group history"
-                        description={`Each member is plotted at their actual shared weight in kilograms. ${selectedKey ? 'Points represent shared dates; lines connect only consecutive days.' : 'The latest 7 calendar dates stay detailed. Larger older points show Monday–Sunday averages of actual shared records; activate them to expand daily points.'}${compactOverview ? '' : ' The Records tab provides exact shared weights and labels estimates between them.'}`}
+                        description={`Each member is plotted at their actual shared weight in kilograms. Points represent shared dates; lines connect only consecutive days. The latest 7 calendar dates stay detailed. Larger older points show Monday–Sunday averages of actual shared records; activate them to expand daily points.${compactOverview ? '' : ' The Records tab provides exact shared weights and labels estimates between them.'}`}
                         yLabel="Weight (kg)"
                         min={min}
                         max={max}
