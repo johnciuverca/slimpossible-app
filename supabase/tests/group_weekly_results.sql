@@ -220,6 +220,8 @@ declare
   sole_id constant uuid := '40400000-0000-4000-8000-000000000003';
   sole_eligible_id constant uuid := '40400000-0000-4000-8000-000000000004';
   test_id uuid;
+  live_row record;
+  historical_result jsonb;
 begin
   previous_sunday := target_sunday - 7;
   insert into public.challenges(
@@ -233,7 +235,7 @@ begin
       previous_sunday - 14, target_sunday + 14, 'active', 'group'),
     (sole_eligible_id, '00000000-0000-4000-8000-000000000001',
       '00000000-0000-4000-8000-000000000001', 'One eligible participant',
-      previous_sunday - 14, target_sunday + 14, 'active', 'group');
+      previous_sunday - 14, target_sunday, 'active', 'group');
   insert into public.participants(
     id, challenge_id, user_id, display_name, status,
     starting_weight_kg, target_weight_kg, joined_at
@@ -253,8 +255,15 @@ begin
     ('40400000-0000-4000-8000-000000000021', sole_id),
     ('40400000-0000-4000-8000-000000000022', sole_id),
     ('40400000-0000-4000-8000-000000000021', sole_eligible_id),
-    ('40400000-0000-4000-8000-000000000022', sole_eligible_id),
-    ('40400000-0000-4000-8000-000000000024', sole_eligible_id);
+    ('40400000-0000-4000-8000-000000000022', sole_eligible_id);
+
+  insert into public.group_weekly_results(
+    challenge_id, sunday, finalized_at, result_outcome,
+    active_participant_count, recorded_participant_count,
+    eligible_participant_count, winner_count, sole_participant_name
+  ) values (sole_eligible_id, previous_sunday, now() - interval '7 days',
+    'sole_eligible', 2, 1, 1, 0, 'Ava')
+  returning to_jsonb(group_weekly_results.*) into historical_result;
 
   insert into public.group_weekly_candidate_weeks(challenge_id, sunday)
   values (no_result_id, target_sunday - 21), (no_result_id, target_sunday - 14),
@@ -272,6 +281,12 @@ begin
     on conflict do nothing;
     perform public._group_weekly_ensure_snapshot(test_id, previous_sunday);
     perform public._group_weekly_ensure_snapshot(test_id, target_sunday);
+    if test_id = sole_eligible_id and not exists (
+      select 1 from public._group_weekly_snapshot_summary(test_id, target_sunday)
+      where outcome = 'winner' and winner_count = 1 and winner_names = array['Ava']
+    ) then
+      raise exception 'Sunday summary did not identify the one eligible recorder.';
+    end if;
     perform public._finalize_group_weekly_result_locked(test_id, target_sunday);
   end loop;
 
@@ -283,9 +298,31 @@ begin
   end if;
   if not exists (select 1 from public.group_weekly_results as result
     where result.challenge_id = sole_eligible_id and result.sunday = target_sunday
-      and result.result_outcome = 'sole_eligible' and result.eligible_participant_count = 1
-      and result.active_participant_count = 2 and result.winner_count = 0) then
-    raise exception 'A sole eligible candidate received a competitive award.';
+      and result.result_outcome = 'winner' and result.eligible_participant_count = 1
+      and result.active_participant_count = 2 and result.recorded_participant_count = 1
+      and result.winner_count = 1) then
+    raise exception 'One eligible candidate in a multi-member group did not receive the award.';
+  end if;
+  perform public._finalize_group_weekly_result_locked(sole_eligible_id, target_sunday);
+  perform public._finalize_group_weekly_result_locked(sole_eligible_id, previous_sunday);
+  if (select to_jsonb(result) from public.group_weekly_results as result
+      where result.challenge_id = sole_eligible_id and result.sunday = previous_sunday)
+      is distinct from historical_result then
+    raise exception 'A finalized historical no-award result changed.';
+  end if;
+
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', true);
+  select * into strict live_row from public.get_provisional_group_leader_summary(
+    sole_eligible_id, target_sunday);
+  if live_row.state <> 'leaders' or live_row.eligible_participant_count <> 1
+      or live_row.leader_names <> array['Ava'] then
+    raise exception 'Live ranking did not return the single eligible member: %', live_row;
+  end if;
+  if (select state from public.get_provisional_group_leader_summary(sole_id, target_sunday))
+      <> 'solo-challenge'
+    or (select state from public.get_provisional_group_leader_summary(no_result_id, target_sunday))
+      <> 'no-eligible-candidates' then
+    raise exception 'Live ranking changed its solo or zero eligible behavior.';
   end if;
 end;
 $$;
@@ -397,7 +434,12 @@ declare
   monday date := test_sunday + 1;
   before_result jsonb;
   live_row record;
+  expected_change numeric;
 begin
+  if has_function_privilege('anon', 'public.get_provisional_group_leader_summary_v2(uuid,date)', 'execute')
+    or not has_function_privilege('authenticated', 'public.get_provisional_group_leader_summary_v2(uuid,date)', 'execute') then
+    raise exception 'The versioned leader projection must accept authenticated callers only.';
+  end if;
   select to_jsonb(award) into strict before_result
     from public.group_weekly_results as award
     where award.challenge_id = group_id and award.sunday = test_sunday;
@@ -427,13 +469,126 @@ begin
   if live_row.leader_names <> array['Ben'] or live_row.leader_latest_dates <> array[monday] then
     raise exception 'Latest shared record did not determine the live leader: %', live_row;
   end if;
+  select * into strict live_row from public.get_provisional_group_leader_summary_v2(group_id, monday);
+  if live_row.leader_names is distinct from array['Ben', 'Updated Ava']
+    or live_row.leader_change_kg is distinct from -2::numeric then
+    raise exception 'Tied leaders did not share the correctly signed change.';
+  end if;
+  delete from public.personal_weigh_in_group_shares
+    where personal_weigh_in_id = '40400000-0000-4000-8000-000000000092'
+      and challenge_id = group_id;
+  foreach expected_change in array array[-0.50, 0, 0.50]::numeric[] loop
+    update public.personal_weigh_ins set weight_kg = 70 + expected_change
+      where id = '40400000-0000-4000-8000-000000000091';
+    select * into strict live_row
+      from public.get_provisional_group_leader_summary_v2(group_id, monday);
+    if live_row.leader_count <> 1
+      or live_row.leader_names is distinct from array['Updated Ava']
+      or live_row.leader_estimated_baselines is distinct from array[false]
+      or live_row.leader_change_kg is distinct from expected_change
+      or live_row.leader_latest_dates is distinct from array[monday] then
+      raise exception 'Single Monday leader did not expose the expected signed change: %', live_row;
+    end if;
+  end loop;
+  if (select to_jsonb(legacy) ? 'leader_change_kg'
+      from public.get_provisional_group_leader_summary(group_id, monday) as legacy) then
+    raise exception 'Legacy leader projection unexpectedly changed shape.';
+  end if;
+  delete from public.personal_weigh_in_group_shares
+    where personal_weigh_in_id = '40400000-0000-4000-8000-000000000091'
+      and challenge_id = group_id;
+  select * into strict live_row
+    from public.get_provisional_group_leader_summary_v2(group_id, monday);
+  if live_row.leader_count <> 0 or live_row.leader_change_kg is not null then
+    raise exception 'A week with no leader returned a change.';
+  end if;
+  -- Keep the exact Sunday record private and match the chart's nearest
+  -- bracketing shared values. 80.05 -> 80.10 at a floating-point half step
+  -- estimates 80.05 kg, exactly as interpolateMissingWeights.
+  insert into public.personal_weigh_ins(id, user_id, recorded_date, weight_kg) values
+    ('40400000-0000-4000-8000-000000000095', '00000000-0000-4000-8000-000000000001', test_sunday - 1, 80.05);
+  delete from public.personal_weigh_in_group_shares
+    where personal_weigh_in_id = '40400000-0000-4000-8000-000000000022'
+      and challenge_id = group_id;
+  update public.personal_weigh_ins set weight_kg = 80.10
+    where id = '40400000-0000-4000-8000-000000000091';
+  insert into public.personal_weigh_in_group_shares(personal_weigh_in_id, challenge_id) values
+    ('40400000-0000-4000-8000-000000000095', group_id),
+    ('40400000-0000-4000-8000-000000000091', group_id);
+  select * into strict live_row
+    from public.get_provisional_group_leader_summary_v2(group_id, monday);
+  if live_row.leader_estimated_baselines is distinct from array[true]
+    or live_row.leader_change_kg is distinct from 0.05::numeric then
+    raise exception 'Monday estimate diverged from the chart or used the private Sunday: %', live_row;
+  end if;
+
+  update public.personal_weigh_ins set weight_kg = 81.05
+    where id = '40400000-0000-4000-8000-000000000093';
+  select * into strict live_row
+    from public.get_provisional_group_leader_summary_v2(group_id, monday + 1);
+  if live_row.leader_latest_dates is distinct from array[monday + 1]
+    or live_row.leader_change_kg is distinct from 1.00::numeric then
+    raise exception 'A later check-in changed the Monday bracket instead of only the latest weight.';
+  end if;
+  delete from public.personal_weigh_in_group_shares
+    where personal_weigh_in_id = '40400000-0000-4000-8000-000000000091'
+      and challenge_id = group_id;
+  select * into strict live_row
+    from public.get_provisional_group_leader_summary_v2(group_id, monday + 1);
+  if live_row.leader_estimated_baselines is distinct from array[true]
+    or live_row.leader_change_kg is distinct from 0.65::numeric then
+    raise exception 'Tuesday estimate diverged from the chart: %', live_row;
+  end if;
+  insert into public.personal_weigh_in_group_shares(personal_weigh_in_id, challenge_id) values
+    ('40400000-0000-4000-8000-000000000094', group_id);
+  select * into strict live_row
+    from public.get_provisional_group_leader_summary_v2(group_id, monday + 2);
+  if live_row.leader_latest_dates is distinct from array[monday + 2]
+    or live_row.leader_change_kg is distinct from 119.60::numeric then
+    raise exception 'Latest actual entry was not compared with the estimated Sunday baseline.';
+  end if;
+  delete from public.personal_weigh_in_group_shares
+    where personal_weigh_in_id = '40400000-0000-4000-8000-000000000093'
+      and challenge_id = group_id;
+  select * into strict live_row
+    from public.get_provisional_group_leader_summary_v2(group_id, monday + 2);
+  if live_row.state <> 'no-eligible-candidates' or live_row.leader_change_kg is not null then
+    raise exception 'A Wednesday-only check-in incorrectly unlocked the estimate.';
+  end if;
+
+  perform public._group_weekly_ensure_snapshot(group_id, test_sunday + 7);
+  if exists (select 1 from public._group_weekly_snapshot_summary(group_id, test_sunday + 7)
+      where recorded_count <> 0 or winner_count <> 0) then
+    raise exception 'Weekday entries or a chart estimate counted as an actual Sunday check-in.';
+  end if;
+
+  -- A real shared Sunday replaces the estimate even with Saturday and Monday present.
+  insert into public.personal_weigh_in_group_shares(personal_weigh_in_id, challenge_id) values
+    ('40400000-0000-4000-8000-000000000022', group_id),
+    ('40400000-0000-4000-8000-000000000091', group_id);
+  select * into strict live_row
+    from public.get_provisional_group_leader_summary_v2(group_id, monday);
+  if live_row.leader_estimated_baselines is distinct from array[false]
+    or live_row.leader_change_kg is distinct from 10.10::numeric then
+    raise exception 'Actual Sunday did not take precedence over a bracketed estimate.';
+  end if;
+  delete from public.personal_weigh_in_group_shares as share
+    using public.personal_weigh_ins as personal
+    where share.personal_weigh_in_id = personal.id and share.challenge_id = group_id
+      and personal.user_id = '00000000-0000-4000-8000-000000000001'
+      and personal.recorded_date <= test_sunday;
+  select * into strict live_row
+    from public.get_provisional_group_leader_summary_v2(group_id, monday);
+  if live_row.state <> 'no-eligible-candidates' or live_row.leader_change_kg is not null then
+    raise exception 'The estimate extrapolated without a shared record before Sunday.';
+  end if;
   if (select to_jsonb(award) from public.group_weekly_results as award
       where award.challenge_id = group_id and award.sunday = test_sunday) is distinct from before_result then
     raise exception 'The finalized award changed during the live week.';
   end if;
   perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000005', true);
   begin
-    perform public.get_provisional_group_leader_summary(group_id, monday);
+    perform public.get_provisional_group_leader_summary_v2(group_id, monday);
     raise exception 'Nonmember unexpectedly received the live summary.';
   exception when insufficient_privilege then
     null;
@@ -444,6 +599,24 @@ rollback;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false);
+do $$
+declare
+  group_id constant uuid := '40400000-0000-4000-8000-000000000004';
+  target_sunday date := (clock_timestamp() at time zone 'Europe/Bucharest')::date
+    - extract(dow from clock_timestamp() at time zone 'Europe/Bucharest')::integer - 14;
+begin
+  if (select winner_names from public.get_group_weekly_result_display(group_id, target_sunday))
+      is distinct from array['Ava']
+    or (select weekly_winner_count from public.get_group_progress_summary(group_id, target_sunday))
+      is distinct from 1::bigint
+    or (select win_count from public.get_group_weekly_win_counts(group_id) where display_name = 'Ava')
+      is distinct from 1::bigint
+    or (select win_count from public.get_group_weekly_win_counts(group_id) where display_name = 'Ben')
+      is distinct from 0::bigint then
+    raise exception 'Single-recorder award did not tally exactly one new win.';
+  end if;
+end;
+$$;
 select * from public.get_group_weekly_result_display(
   '40400000-0000-4000-8000-000000000001',
   (clock_timestamp() at time zone 'Europe/Bucharest')::date

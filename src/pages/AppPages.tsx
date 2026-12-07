@@ -66,6 +66,7 @@ import {
 } from '../models/groupProgress'
 import {
   formatGroupWeekRange,
+  formatProvisionalLeaderChange,
   localDateOnly,
   provisionalWeekDates,
   type ProvisionalGroupLeaderSummary,
@@ -2146,6 +2147,51 @@ export function GroupDashboardPage() {
         )
   }
 
+  const singleProvisionalLeader =
+    !currentWeekLocked &&
+    data?.provisionalLeaderState === 'ready' &&
+    provisionalLeader?.state === 'leaders' &&
+    provisionalLeader.leaderCount === 1
+  const provisionalLeaderEntries =
+    provisionalLeader?.state === 'leaders' ? (
+      <ul
+        aria-label="Provisional leaders"
+        className={
+          singleProvisionalLeader ? 'min-w-0 max-w-full' : 'mt-2 space-y-2'
+        }
+      >
+        {provisionalLeader.leaderNames.map((name, index) => (
+          <li
+            className={`flex flex-wrap items-baseline gap-y-1 rounded-xl bg-white/80 ${singleProvisionalLeader ? 'gap-x-3 px-2 py-1' : 'justify-between gap-x-4 px-4 py-3'}`}
+            key={`${name}-${index}`}
+          >
+            <span className="min-w-0 break-words font-semibold text-slate-950">
+              {name}
+            </span>
+            {provisionalLeader.leaderChangeKg !== null ? (
+              <span className="font-semibold text-slate-950">
+                {formatProvisionalLeaderChange(
+                  provisionalLeader.leaderChangeKg,
+                )}
+                {provisionalLeader.leaderEstimatedBaselines[index] ? (
+                  <span className="text-xs font-normal">
+                    {' '}
+                    (estimated baseline)
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
+            <span className="text-sm text-slate-600">
+              Latest check-in{' '}
+              <time dateTime={provisionalLeader.leaderLatestDates[index]}>
+                {formatDate(provisionalLeader.leaderLatestDates[index])}
+              </time>
+            </span>
+          </li>
+        ))}
+      </ul>
+    ) : null
+
   return (
     <section
       className="group-workspace mx-auto w-full space-y-4"
@@ -2266,12 +2312,17 @@ export function GroupDashboardPage() {
                         </time>
                         {' · '}20:00 cutoff
                       </p>
-                      <h2
-                        className="mt-2 text-xl font-bold text-slate-950"
-                        id="provisional-leader-heading"
-                      >
-                        Provisional leader
-                      </h2>
+                      <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-2">
+                        <h2
+                          className="text-xl font-bold text-slate-950"
+                          id="provisional-leader-heading"
+                        >
+                          Provisional leader
+                        </h2>
+                        {singleProvisionalLeader
+                          ? provisionalLeaderEntries
+                          : null}
+                      </div>
                       {currentWeekLocked ? (
                         <p className="mt-4 text-sm text-slate-700">
                           The Sunday cutoff has passed. The next provisional
@@ -2300,63 +2351,34 @@ export function GroupDashboardPage() {
                             </time>
                             .
                           </p>
-                          <p className="mt-4 text-lg font-bold text-slate-950">
-                            {provisionalLeader.leaderCount > 1
-                              ? 'Shared provisional leaders'
-                              : 'Current provisional leader'}
-                          </p>
-                          <ul
-                            aria-label="Provisional leaders"
-                            className="mt-2 space-y-2"
-                          >
-                            {provisionalLeader.leaderNames.map(
-                              (name, index) => (
-                                <li
-                                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-xl bg-white/80 px-4 py-3"
-                                  key={`${name}-${index}`}
-                                >
-                                  <span className="font-semibold text-slate-950">
-                                    {name}
-                                  </span>
-                                  <span className="text-sm text-slate-600">
-                                    Latest check-in{' '}
-                                    <time
-                                      dateTime={
-                                        provisionalLeader.leaderLatestDates[
-                                          index
-                                        ]
-                                      }
-                                    >
-                                      {formatDate(
-                                        provisionalLeader.leaderLatestDates[
-                                          index
-                                        ],
-                                      )}
-                                    </time>
-                                  </span>
-                                </li>
-                              ),
-                            )}
-                          </ul>
+                          {provisionalLeader.leaderCount > 1 ? (
+                            <p className="mt-4 text-lg font-bold text-slate-950">
+                              Shared provisional leaders
+                            </p>
+                          ) : null}
+                          {singleProvisionalLeader
+                            ? null
+                            : provisionalLeaderEntries}
                           <p className="mt-3 text-sm leading-6 text-slate-700">
                             {provisionalLeader.eligibleParticipantCount} of{' '}
                             {provisionalLeader.activeParticipantCount} active
-                            members have both comparison check-ins. Ties are
-                            shared.
+                            members qualify for comparison.
+                            {provisionalLeader.leaderCount > 1
+                              ? ' Ties are shared.'
+                              : ''}
                           </p>
                         </>
                       ) : provisionalLeader?.state ===
                         'no-eligible-candidates' ? (
                         <p className="mt-4 text-sm leading-6 text-slate-700">
-                          {provisionalLeader.eligibleParticipantCount === 1
-                            ? 'Only one member has both eligible shared weigh-ins. '
-                            : 'No member has both eligible shared weigh-ins yet. '}
-                          At least two members need an actual weigh-in shared
-                          with this group on Sunday{' '}
+                          No provisional leader yet. Members need an actual
+                          weigh-in shared this week and a baseline for Sunday{' '}
                           <time dateTime={previousSunday}>
                             {formatDate(previousSunday)}
-                          </time>{' '}
-                          and another during this week.
+                          </time>
+                          . If Sunday was missed, a Monday or Tuesday check-in
+                          can qualify when shared records bracket Sunday and
+                          provide an estimate.
                         </p>
                       ) : (
                         <p className="mt-4 text-sm leading-6 text-slate-700">
@@ -3095,22 +3117,27 @@ export function ProgressPage({
                               (latest check-in{' '}
                               {provisionalSummary.leaderLatestDates[index]})
                             </span>
+                            {provisionalSummary.leaderEstimatedBaselines[
+                              index
+                            ] ? (
+                              <span className="ml-1 text-sm text-slate-600">
+                                (estimated baseline)
+                              </span>
+                            ) : null}
                           </li>
                         ))}
                       </ul>
                       <p className="mt-2 text-sm text-slate-600">
                         {provisionalSummary.eligibleParticipantCount} of{' '}
                         {provisionalSummary.activeParticipantCount} active
-                        participants have both comparison check-ins. Ties are
-                        shared. This result is provisional until the week ends.
+                        participants qualify for comparison. Ties are shared.
+                        This result is provisional until the week ends.
                       </p>
                     </>
                   ) : provisionalSummary?.state === 'no-eligible-candidates' ? (
                     <p className="mt-3 text-sm text-slate-700">
-                      No one has both a saved check-in on{' '}
-                      {provisionalSummary.previousSunday} and one during this
-                      week yet. The provisional leader updates as entries are
-                      saved.
+                      No one has a shared check-in this week and an eligible
+                      baseline for {provisionalSummary.previousSunday} yet.
                     </p>
                   ) : provisionalMessage ? (
                     <p className="mt-3 text-sm text-slate-600" role="status">
