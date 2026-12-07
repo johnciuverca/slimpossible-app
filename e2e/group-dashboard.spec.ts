@@ -1173,6 +1173,18 @@ for (const width of [320, 390, 430, 1280, 1920]) {
               weight_kg: 80,
             },
             {
+              member_key: 'opaque-member-c',
+              display_name: 'Cal',
+              recorded_date: '2026-09-22',
+              weight_kg: 76,
+            },
+            {
+              member_key: 'opaque-member-d',
+              display_name: 'Dee',
+              recorded_date: '2026-09-22',
+              weight_kg: 65,
+            },
+            {
               member_key: 'opaque-member-a',
               display_name: 'Ava',
               recorded_date: '2026-09-22',
@@ -1228,6 +1240,9 @@ for (const width of [320, 390, 430, 1280, 1920]) {
       }).toPass({ timeout: 5000 })
     }
     await expectTrendStyles()
+    const overviewRenderedHeight = await chart.evaluate(
+      (svg) => svg.getBoundingClientRect().height,
+    )
     await chart.screenshot({
       path: testInfo.outputPath(`group-comparison-chart-${width}.png`),
     })
@@ -1444,10 +1459,22 @@ for (const width of [320, 390, 430, 1280, 1920]) {
     await page.getByRole('button', { name: 'Back to weekly averages' }).click()
     await page.getByRole('link', { name: 'Charts', exact: true }).click()
     await expectTrendStyles()
+    const chartsRenderedHeight = await chart.evaluate(
+      (svg) => svg.getBoundingClientRect().height,
+    )
+    expect(
+      Math.abs(chartsRenderedHeight - overviewRenderedHeight),
+    ).toBeLessThanOrEqual(1)
     await expect(
       page.getByRole('tab', { name: 'All members', exact: true }),
     ).toHaveAttribute('aria-selected', 'true')
     await expect(summary).toHaveCount(1)
+    const allMemberTickValues = await chart
+      .locator('[data-chart-tick]')
+      .evaluateAll((ticks) =>
+        ticks.map((tick) => Number(tick.getAttribute('data-chart-tick'))),
+      )
+    expect(Math.min(...allMemberTickValues)).toBeLessThan(80)
     await expect(
       page.locator('path[data-series="weekly-summary-connection"]'),
     ).not.toHaveCount(0)
@@ -1478,8 +1505,77 @@ for (const width of [320, 390, 430, 1280, 1920]) {
       fullPage: true,
     })
     await page.getByRole('tab', { name: 'Ava', exact: true }).click()
-    await expect(chart.locator('[data-chart-trend]')).toHaveCount(1)
+    expect(
+      await chart
+        .locator('[data-chart-trend]')
+        .evaluateAll((trends) => [
+          ...new Set(
+            trends.map((trend) => trend.getAttribute('data-chart-series-id')),
+          ),
+        ]),
+    ).toEqual(['opaque-member-a'])
     await expectTrendStyles()
+    const individualTickValues = await chart
+      .locator('[data-chart-tick]')
+      .evaluateAll((ticks) =>
+        ticks.map((tick) => Number(tick.getAttribute('data-chart-tick'))),
+      )
+    expect(Math.min(...individualTickValues)).toBeGreaterThan(80)
+    expect(Math.max(...individualTickValues)).toBeLessThan(95)
+    const memberRenderedHeight = await chart.evaluate(
+      (svg) => svg.getBoundingClientRect().height,
+    )
+    expect(
+      Math.abs(memberRenderedHeight - overviewRenderedHeight),
+    ).toBeLessThanOrEqual(1)
+    await expect(
+      chart.locator(
+        'circle[data-series-id="opaque-member-b"][data-chart-point]',
+      ),
+    ).toHaveCount(0)
+    const avaWeeklySummaries = chart.locator(
+      'circle[data-point-kind="weekly-summary"][data-series-id="opaque-member-a"]',
+    )
+    await expect(avaWeeklySummaries).toHaveCount(2)
+    await expect(
+      chart.locator(
+        'circle[data-point-kind="recorded"][data-series-id="opaque-member-a"][data-date="2026-09-15"]',
+      ),
+    ).toHaveCount(1)
+    await expect(
+      chart.locator(
+        'circle[data-point-kind="weekly-summary"][data-series-id="opaque-member-a"][data-date="2026-09-15"]',
+      ),
+    ).toHaveCount(0)
+    const memberWeek = chart.locator(
+      'circle[data-point-kind="weekly-summary"][data-series-id="opaque-member-a"][data-date="2026-09-01"]',
+    )
+    expect(
+      await memberWeek.evaluate((point) =>
+        point.parentElement
+          ?.querySelector('circle[data-visual-marker="weekly"]')
+          ?.getAttribute('r'),
+      ),
+    ).toBe('7')
+    await memberWeek.focus()
+    await expect(page.getByRole('tooltip')).toContainText(
+      'Weekly average 89 kg',
+    )
+    await page.keyboard.press('Enter')
+    const expandMemberWeek = page.getByRole('button', {
+      name: 'Expand week',
+      exact: true,
+    })
+    await expect(expandMemberWeek).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(memberWeek).toHaveCount(0)
+    await expect(
+      chart.locator(
+        'circle[data-point-kind="recorded"][data-series-id="opaque-member-a"][data-date="2026-09-01"]',
+      ),
+    ).toHaveCount(1)
+    await page.getByRole('button', { name: 'Back to weekly averages' }).click()
+    await expect(memberWeek).toHaveCount(1)
     await chart.screenshot({
       path: testInfo.outputPath(`group-member-chart-${width}.png`),
     })
@@ -2664,7 +2760,7 @@ for (const viewport of [
     await expect(chart).toBeVisible()
     await expect(chart.locator('.chart-axis-tick').first()).toHaveCSS(
       'font-size',
-      '10.2px',
+      '11.9px',
     )
     await expect(chart.locator('.chart-axis-title')).toHaveCSS(
       'font-size',
@@ -2672,11 +2768,14 @@ for (const viewport of [
     )
     await expect(chart).toHaveAttribute(
       'data-chart-plot-left',
-      viewport.width <= 600 ? '32' : '44',
+      viewport.width <= 600 ? '40' : '46',
+    )
+    const viewBoxWidth = await chart.evaluate((element) =>
+      Number(element.getAttribute('viewBox')?.trim().split(/\s+/)[2]),
     )
     await expect(chart).toHaveAttribute(
       'data-chart-plot-right',
-      viewport.width <= 600 ? '304' : '736',
+      viewport.width <= 600 ? '304' : String(viewBoxWidth - 24),
     )
     await expect(chart).toHaveAttribute('data-chart-plot-top', '27')
     const firstChartPoint = chart
@@ -2824,21 +2923,15 @@ for (const viewport of [
       name: 'Adjust visible date range',
     })
     await expect(chartControlsTrack.getByRole('slider')).toHaveCount(2)
-    const quickRangeLabel = await rangeControls
-      .getByText('Date range', { exact: true })
-      .boundingBox()
+    const chartHeading = rangeControls.getByRole('heading', {
+      name: 'Group charts',
+      exact: true,
+    })
+    const chartHeadingBounds = await chartHeading.boundingBox()
     const chartBounds = await chart.boundingBox()
-    expect(quickRangeLabel).not.toBeNull()
+    expect(chartHeadingBounds).not.toBeNull()
     expect(chartBounds).not.toBeNull()
     if (viewport.width <= 600) {
-      expect(
-        Math.abs(
-          quickRangeLabel!.x +
-            quickRangeLabel!.width / 2 -
-            chartBounds!.x -
-            chartBounds!.width / 2,
-        ),
-      ).toBeLessThan(2)
       await expect(rangeControls.getByRole('button')).toHaveCount(5)
       await expect(chartControlsTrack.getByRole('slider')).toHaveCount(2)
       for (const control of await rangeControls.getByRole('button').all()) {
@@ -2849,13 +2942,6 @@ for (const viewport of [
       const regionBounds = await chartRegion.boundingBox()
       expect(regionBounds).not.toBeNull()
       await expectChartFrameInsideCard(chart)
-    } else {
-      expect(
-        Math.abs(
-          quickRangeLabel!.x -
-            (chartBounds!.x + (44 / 760) * chartBounds!.width),
-        ),
-      ).toBeLessThan(2)
     }
     const initialChartPoints = await chart
       .locator('circle[data-point-kind="recorded"][data-date]')
@@ -2955,15 +3041,18 @@ for (const viewport of [
     await expectChartFrameInsideCard(individualChart)
     await expect(individualChart.locator('.chart-axis-tick').first()).toHaveCSS(
       'font-size',
-      '10.2px',
+      '11.9px',
     )
     await expect(individualChart).toHaveAttribute(
       'data-chart-plot-left',
-      viewport.width <= 600 ? '32' : '44',
+      viewport.width <= 600 ? '40' : '46',
+    )
+    const individualViewBoxWidth = await individualChart.evaluate((element) =>
+      Number(element.getAttribute('viewBox')?.trim().split(/\s+/)[2]),
     )
     await expect(individualChart).toHaveAttribute(
       'data-chart-plot-right',
-      viewport.width <= 600 ? '304' : '736',
+      viewport.width <= 600 ? '304' : String(individualViewBoxWidth - 24),
     )
     await individualChart
       .locator('circle[data-point-kind="recorded"][data-chart-point]')
@@ -3679,9 +3768,7 @@ for (const viewport of [
       .getByRole('navigation', { name: 'Group sections' })
       .getByRole('link', { name: 'Charts', exact: true })
       .click()
-    const chartPanel = page
-      .getByRole('heading', { name: 'Group charts' })
-      .locator('..')
+    const chartPanel = page.getByRole('region', { name: 'Group charts' })
     const chart = chartPanel.getByRole('img')
     await expect(chart).toHaveCount(1)
     await expect(chartPanel.getByRole('table')).toHaveCount(0)
@@ -3704,9 +3791,13 @@ for (const viewport of [
     await expect(allDates).toHaveAttribute('aria-pressed', 'true')
     await expect(allDates).toBeDisabled()
     await expect(allDates).toHaveCSS('opacity', '1')
-    await expect(allDates).toHaveCSS('border-color', 'rgb(49, 219, 176)')
-    await expect(allDates).toHaveCSS('background-color', 'rgb(20, 84, 71)')
-    await expect(allDates).toHaveCSS('color', 'rgb(241, 255, 251)')
+    const allDatesLabel = allDates.locator('.group-overview-range-label')
+    const selectedAllTarget = viewport.width <= 1023 ? allDatesLabel : allDates
+    await expect(selectedAllTarget).toHaveCSS(
+      'background-color',
+      'rgb(20, 84, 71)',
+    )
+    await expect(selectedAllTarget).toHaveCSS('color', 'rgb(241, 255, 251)')
     for (const [index, name] of [
       'Show last 1 week',
       'Show last 2 weeks',

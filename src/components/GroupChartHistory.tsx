@@ -104,6 +104,7 @@ export function GroupChartHistory({
   const id = useId()
   const showCharts = view !== 'records'
   const showRecords = !compactOverview && view !== 'charts'
+  const compactChartPresentation = compactOverview || view === 'charts'
   const [snapshot, setSnapshot] = useState<{
     key: string
     state: 'success' | 'error'
@@ -155,7 +156,9 @@ export function GroupChartHistory({
   const series = selectedKey
     ? allSeries.filter((member) => member.memberKey === selectedKey)
     : allSeries
-  const chartViewBoxHeight = 266 + Math.max(0, series.length - 1) * 12
+  const chartViewBoxHeight = compactChartPresentation
+    ? 266
+    : 266 + Math.max(0, series.length - 1) * 12
   const choices = [{ memberKey: '', label: 'All members' }, ...allSeries]
   const selectedIndex = choices.findIndex(
     (member) => member.memberKey === selectedKey,
@@ -269,7 +272,7 @@ export function GroupChartHistory({
     <div
       id="group-history"
       ref={workspace}
-      className={`group-history-workspace min-w-0 scroll-mt-6 ${compactOverview ? 'space-y-2' : 'space-y-6'}`}
+      className={`group-history-workspace min-w-0 scroll-mt-6 ${compactChartPresentation ? 'space-y-2' : 'space-y-6'}`}
     >
       {children}
       {showHistory && !compactOverview ? (
@@ -362,28 +365,47 @@ export function GroupChartHistory({
           tabIndex={0}
         >
           <section
-            aria-labelledby={`${id}-history-heading`}
-            className={`${view === 'records' ? 'group-records-panel' : 'min-w-0 rounded-2xl border border-stone-200 bg-white'} ${compactOverview ? 'p-3 sm:px-5 sm:pt-3 sm:pb-5' : view === 'records' ? '' : 'p-5 sm:p-7'}`}
+            aria-label={
+              !compactOverview && view === 'charts' ? 'Group charts' : undefined
+            }
+            aria-labelledby={
+              compactOverview || !compactChartPresentation
+                ? `${id}-history-heading`
+                : undefined
+            }
+            className={`${view === 'records' ? 'group-records-panel' : 'min-w-0 rounded-2xl border border-stone-200 bg-white'} ${compactChartPresentation ? 'p-3 sm:px-5 sm:pt-3 sm:pb-5' : view === 'records' ? '' : 'p-5 sm:p-7'}`}
           >
-            <h2
-              id={`${id}-history-heading`}
-              className={
-                compactOverview
-                  ? 'sr-only'
-                  : view === 'records'
-                    ? 'group-records-heading'
-                    : 'text-xl font-bold text-slate-900'
-              }
-            >
-              {compactOverview
-                ? 'Group weight chart'
-                : view === 'charts'
-                  ? 'Group charts'
-                  : view === 'records'
-                    ? 'Group Records'
-                    : 'Group chart and weigh-in history'}
-            </h2>
-            {selectedKey ? (
+            {!compactChartPresentation ||
+            compactOverview ||
+            !data ||
+            data.state !== 'success' ||
+            series.length === 0 ? (
+              <h2
+                id={
+                  compactOverview
+                    ? `${id}-history-heading`
+                    : compactChartPresentation
+                      ? `${id}-chart-heading`
+                      : `${id}-history-heading`
+                }
+                className={
+                  compactChartPresentation
+                    ? 'sr-only'
+                    : view === 'records'
+                      ? 'group-records-heading'
+                      : 'text-xl font-bold text-slate-900'
+                }
+              >
+                {compactOverview
+                  ? 'Group weight chart'
+                  : view === 'charts'
+                    ? 'Group charts'
+                    : view === 'records'
+                      ? 'Group Records'
+                      : 'Group chart and weigh-in history'}
+              </h2>
+            ) : null}
+            {selectedKey && !compactChartPresentation ? (
               <p className="mt-2 font-semibold">
                 {series[0].label} · shared with this group only
               </p>
@@ -423,16 +445,17 @@ export function GroupChartHistory({
                       role="region"
                       aria-label="Group comparison chart"
                       tabIndex={0}
-                      className={`${compactOverview ? 'mt-0' : 'mt-4'} min-w-0 focus-visible:outline-2 focus-visible:outline-emerald-700`}
+                      className={`${compactChartPresentation ? 'mt-0' : 'mt-4'} min-w-0 focus-visible:outline-2 focus-visible:outline-emerald-700`}
                     >
                       <SharedWeightChart
-                        compactOlderHistory={!selectedKey}
+                        compactOlderHistory
+                        showRangeSummary={false}
                         title="Weight (kg) — shared group history"
-                        description={`Each member is plotted at their actual shared weight in kilograms. ${selectedKey ? 'Points represent shared dates; lines connect only consecutive days.' : 'The latest 7 calendar dates stay detailed. Larger older points show Monday–Sunday averages of actual shared records; activate them to expand daily points.'}${compactOverview ? '' : ' The Records tab provides exact shared weights and labels estimates between them.'}`}
+                        description={`Each member is plotted at their actual shared weight in kilograms. Points represent shared dates; lines connect only consecutive days. The latest 7 calendar dates stay detailed. Larger older points show Monday–Sunday averages of actual shared records; activate them to expand daily points.${compactOverview ? '' : ' The Records tab provides exact shared weights and labels estimates between them.'}`}
                         yLabel="Weight (kg)"
                         min={min}
                         max={max}
-                        maxTicks={compactOverview ? 6 : 8}
+                        maxTicks={compactChartPresentation ? 6 : 8}
                         paddingRatio={0.05}
                         paddingMinimum={0.5}
                         floorAtZero
@@ -441,6 +464,11 @@ export function GroupChartHistory({
                         viewBox={`0 0 760 ${chartViewBoxHeight}`}
                         fitContainer
                         compactOverview={compactOverview}
+                        overviewPresentation={compactChartPresentation}
+                        compactOverviewTitle={
+                          compactOverview ? 'Group progress' : 'Group charts'
+                        }
+                        compactOverviewHeadingId={`${id}-chart-heading`}
                         labelSeriesExtremesOnly
                         hiddenSeriesIds={
                           selectedKey ? noHiddenMembers : hiddenMemberKeys

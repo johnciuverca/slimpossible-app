@@ -97,6 +97,8 @@ export function SharedWeightChart({
   labelSeriesExtremesOnly = false,
   compactOlderHistory = false,
   compactOverview = false,
+  overviewPresentation = false,
+  showRangeSummary = true,
   compactOverviewTitle = 'Group progress',
   compactOverviewHeadingId,
   rangeSummaryLabel = 'Actual change',
@@ -125,12 +127,15 @@ export function SharedWeightChart({
   labelSeriesExtremesOnly?: boolean
   compactOlderHistory?: boolean
   compactOverview?: boolean
+  overviewPresentation?: boolean
+  showRangeSummary?: boolean
   compactOverviewTitle?: string
   compactOverviewHeadingId?: string
   rangeSummaryLabel?: string
   className?: string
   viewBox?: string
 }) {
+  const useOverviewPresentation = compactOverview || overviewPresentation
   const personalSourcePoints =
     compactOlderHistory && points.length && !series.length ? points : null
   // Normalize an opted-in personal chart into the same presentation pipeline.
@@ -173,7 +178,7 @@ export function SharedWeightChart({
     return () => window.removeEventListener('resize', update)
   }, [fitContainer])
   useEffect(() => {
-    if (!compactOverview || !fitContainer) return
+    if (!useOverviewPresentation || !fitContainer) return
     const plot = plotRef.current
     if (!plot) return
     const update = () => {
@@ -197,35 +202,35 @@ export function SharedWeightChart({
       observer?.disconnect()
       window.removeEventListener('resize', update)
     }
-  }, [compactOverview, fitContainer])
+  }, [useOverviewPresentation, fitContainer])
   const compactLayout = fitContainer && compactFitLayout
-  const chartAxisTickPx = compactOverview
+  const chartAxisTickPx = useOverviewPresentation
     ? 14 * sharedChartTheme.axisTickScale
     : sharedChartAxisTickPx
-  const valueLabelFontSize = compactOverview
+  const valueLabelFontSize = useOverviewPresentation
     ? compactLayout
       ? 11
       : 12.5
     : compactLayout
       ? 9
       : 6.6
-  const valueLabelCharacterWidth = compactOverview
+  const valueLabelCharacterWidth = useOverviewPresentation
     ? valueLabelFontSize * 0.58
     : compactLayout && labelExtremesOnly
       ? 5.4
       : 4.2
   const chartLeft = compactLayout
-    ? compactOverview
+    ? useOverviewPresentation
       ? 40
       : sharedChartTheme.plot.compactLeft
-    : compactOverview
+    : useOverviewPresentation
       ? left + 2
       : left
   let chartRight = compactLayout ? 312 : right
   const chartTop = top
   const chartViewBox = compactLayout
     ? '0 0 320 266'
-    : compactOverview
+    : useOverviewPresentation
       ? `0 0 ${overviewViewBox.width} ${overviewViewBox.height}`
       : viewBox
   const chartClassName = fitContainer
@@ -735,12 +740,16 @@ export function SharedWeightChart({
   const viewBoxHeight = viewBoxParts[3] || 266
   if (compactLayout) {
     chartRight = viewBoxWidth - sharedChartTheme.plot.compactRightInset
-  } else if (compactOverview) {
+  } else if (useOverviewPresentation) {
     chartRight = viewBoxWidth - (760 - sharedChartTheme.plot.right)
   }
   const plotBottom = viewBoxHeight - sharedChartTheme.plot.bottomInset
-  const axisTitleX = compactOverview ? (compactLayout ? 8 : 15) : chartLeft
-  const axisTitleY = compactOverview ? (chartTop + plotBottom) / 2 : 17
+  const axisTitleX = useOverviewPresentation
+    ? compactLayout
+      ? 8
+      : 15
+    : chartLeft
+  const axisTitleY = useOverviewPresentation ? (chartTop + plotBottom) / 2 : 17
   const y = (value: number) =>
     plotBottom -
     ((value - yMinimum) / (yMaximum - yMinimum)) * (plotBottom - chartTop)
@@ -1100,9 +1109,9 @@ export function SharedWeightChart({
             ? { top: 'calc(var(--group-navigation-height, 0px) + 8px)' }
             : undefined
         }
-        className={`${compactOverview ? 'group-overview-chart-controls' : 'w-full text-sm'} ${compactOlderHistory && expandedWeeks.size > 0 ? 'sticky z-20 rounded-lg bg-panel py-2 shadow-panel' : ''}`}
+        className={`${useOverviewPresentation ? 'group-overview-chart-controls' : 'w-full text-sm'} ${compactOlderHistory && expandedWeeks.size > 0 ? 'sticky z-20 rounded-lg bg-panel py-2 shadow-panel' : ''}`}
       >
-        {compactOverview ? (
+        {useOverviewPresentation ? (
           <h2
             className="group-overview-chart-heading"
             id={compactOverviewHeadingId}
@@ -1112,15 +1121,15 @@ export function SharedWeightChart({
         ) : null}
         <div
           role="group"
-          className={`${compactOverview ? '' : sharedChartTheme.spacing.quickRangesBottomClass} flex flex-wrap items-center ${compactOverview ? 'group-overview-quick-ranges' : `w-full ${sharedChartTheme.spacing.quickRangesGapClass} ${compactLayout ? 'justify-center' : ''}`}`}
+          className={`${useOverviewPresentation ? '' : sharedChartTheme.spacing.quickRangesBottomClass} flex flex-wrap items-center ${useOverviewPresentation ? 'group-overview-quick-ranges' : `w-full ${sharedChartTheme.spacing.quickRangesGapClass} ${compactLayout ? 'justify-center' : ''}`}`}
           aria-label="Quick date ranges"
           style={
-            compactOverview || compactLayout
+            useOverviewPresentation || compactLayout
               ? undefined
               : { paddingLeft: `${plotStartPercent}%` }
           }
         >
-          {!compactOverview ? (
+          {!useOverviewPresentation ? (
             <span
               className={`${compactLayout ? 'w-full text-center' : 'mr-1'} font-semibold text-ink`}
             >
@@ -1137,7 +1146,9 @@ export function SharedWeightChart({
           >
             <span
               className={
-                compactOverview ? 'group-overview-range-label' : undefined
+                useOverviewPresentation
+                  ? 'group-overview-range-label'
+                  : undefined
               }
             >
               1W
@@ -1153,7 +1164,9 @@ export function SharedWeightChart({
           >
             <span
               className={
-                compactOverview ? 'group-overview-range-label' : undefined
+                useOverviewPresentation
+                  ? 'group-overview-range-label'
+                  : undefined
               }
             >
               2W
@@ -1169,7 +1182,9 @@ export function SharedWeightChart({
           >
             <span
               className={
-                compactOverview ? 'group-overview-range-label' : undefined
+                useOverviewPresentation
+                  ? 'group-overview-range-label'
+                  : undefined
               }
             >
               1M
@@ -1185,7 +1200,9 @@ export function SharedWeightChart({
           >
             <span
               className={
-                compactOverview ? 'group-overview-range-label' : undefined
+                useOverviewPresentation
+                  ? 'group-overview-range-label'
+                  : undefined
               }
             >
               3M
@@ -1201,7 +1218,9 @@ export function SharedWeightChart({
           >
             <span
               className={
-                compactOverview ? 'group-overview-range-label' : undefined
+                useOverviewPresentation
+                  ? 'group-overview-range-label'
+                  : undefined
               }
             >
               All
@@ -1211,7 +1230,7 @@ export function SharedWeightChart({
         {compactOlderHistory && expandedWeeks.size > 0 ? (
           <button
             type="button"
-            className={`${presetClass(true)} ${compactOverview ? 'group-overview-history-collapse' : 'min-h-11 w-full px-3 sm:w-auto'}`}
+            className={`${presetClass(true)} ${useOverviewPresentation ? 'group-overview-history-collapse' : 'min-h-11 w-full px-3 sm:w-auto'}`}
             onClick={() => {
               setExpandedWeeks(new Set())
               setSelectedPoint(null)
@@ -1223,9 +1242,9 @@ export function SharedWeightChart({
           </button>
         ) : null}
       </div>
-      {rangeSummaryRows.length ? (
+      {showRangeSummary && rangeSummaryRows.length ? (
         <div
-          className={`${compactOverview ? 'mt-1' : 'mt-2'} flex flex-wrap gap-x-3 gap-y-1 text-xs leading-4 text-ink-muted`}
+          className={`${useOverviewPresentation ? 'mt-1' : 'mt-2'} flex flex-wrap gap-x-3 gap-y-1 text-xs leading-4 text-ink-muted`}
           data-chart-range-summary
           role="status"
           aria-label="Actual record change in selected chart range"
@@ -1272,11 +1291,11 @@ export function SharedWeightChart({
             x={axisTitleX}
             y={axisTitleY}
             transform={
-              compactOverview
+              useOverviewPresentation
                 ? `rotate(-90 ${axisTitleX} ${axisTitleY})`
                 : undefined
             }
-            className={`chart-axis-title ${compactOverview ? 'group-overview-axis-title' : ''}`}
+            className={`chart-axis-title ${useOverviewPresentation ? 'group-overview-axis-title' : ''}`}
             style={{ fontSize: `${sharedChartTheme.axisTitlePx}px` }}
           >
             {yLabel}
