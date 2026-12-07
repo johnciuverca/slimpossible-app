@@ -715,7 +715,9 @@ async function installGroupFixtures(
       return
     }
 
-    if (url.pathname === '/rest/v1/rpc/get_provisional_group_leader_summary') {
+    if (
+      url.pathname === '/rest/v1/rpc/get_provisional_group_leader_summary_v2'
+    ) {
       const body = request.postDataJSON() as {
         target_challenge_id: string
         target_current_date: string
@@ -740,6 +742,7 @@ async function installGroupFixtures(
             current_week_start: currentWeekStart,
             eligible_participant_count: 2,
             leader_count: 2,
+            leader_change_kg: -0.5,
             leader_latest_dates: [
               body.target_current_date,
               body.target_current_date,

@@ -419,6 +419,12 @@ export type Database = {
           state: string
         }[]
       }
+      get_provisional_group_leader_summary_v2: {
+        Args: Database['public']['Functions']['get_provisional_group_leader_summary']['Args']
+        Returns: (Database['public']['Functions']['get_provisional_group_leader_summary']['Returns'][number] & {
+          leader_change_kg: number | null
+        })[]
+      }
       list_challenge_invites: {
         Args: { target_challenge_id: string }
         Returns: {

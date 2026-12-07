@@ -434,7 +434,12 @@ declare
   monday date := test_sunday + 1;
   before_result jsonb;
   live_row record;
+  expected_change numeric;
 begin
+  if has_function_privilege('anon', 'public.get_provisional_group_leader_summary_v2(uuid,date)', 'execute')
+    or not has_function_privilege('authenticated', 'public.get_provisional_group_leader_summary_v2(uuid,date)', 'execute') then
+    raise exception 'The versioned leader projection must accept authenticated callers only.';
+  end if;
   select to_jsonb(award) into strict before_result
     from public.group_weekly_results as award
     where award.challenge_id = group_id and award.sunday = test_sunday;
@@ -464,13 +469,45 @@ begin
   if live_row.leader_names <> array['Ben'] or live_row.leader_latest_dates <> array[monday] then
     raise exception 'Latest shared record did not determine the live leader: %', live_row;
   end if;
+  select * into strict live_row from public.get_provisional_group_leader_summary_v2(group_id, monday);
+  if live_row.leader_names is distinct from array['Ben', 'Updated Ava']
+    or live_row.leader_change_kg is distinct from -2::numeric then
+    raise exception 'Tied leaders did not share the correctly signed change.';
+  end if;
+  delete from public.personal_weigh_in_group_shares
+    where personal_weigh_in_id = '40400000-0000-4000-8000-000000000092'
+      and challenge_id = group_id;
+  foreach expected_change in array array[-0.50, 0, 0.50]::numeric[] loop
+    update public.personal_weigh_ins set weight_kg = 70 + expected_change
+      where id = '40400000-0000-4000-8000-000000000091';
+    select * into strict live_row
+      from public.get_provisional_group_leader_summary_v2(group_id, monday);
+    if live_row.leader_count <> 1
+      or live_row.leader_names is distinct from array['Updated Ava']
+      or live_row.leader_change_kg is distinct from expected_change
+      or live_row.leader_latest_dates is distinct from array[monday] then
+      raise exception 'Single Monday leader did not expose the expected signed change: %', live_row;
+    end if;
+  end loop;
+  if (select to_jsonb(legacy) ? 'leader_change_kg'
+      from public.get_provisional_group_leader_summary(group_id, monday) as legacy) then
+    raise exception 'Legacy leader projection unexpectedly changed shape.';
+  end if;
+  delete from public.personal_weigh_in_group_shares
+    where personal_weigh_in_id = '40400000-0000-4000-8000-000000000091'
+      and challenge_id = group_id;
+  select * into strict live_row
+    from public.get_provisional_group_leader_summary_v2(group_id, monday);
+  if live_row.leader_count <> 0 or live_row.leader_change_kg is not null then
+    raise exception 'A week with no leader returned a change.';
+  end if;
   if (select to_jsonb(award) from public.group_weekly_results as award
       where award.challenge_id = group_id and award.sunday = test_sunday) is distinct from before_result then
     raise exception 'The finalized award changed during the live week.';
   end if;
   perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000005', true);
   begin
-    perform public.get_provisional_group_leader_summary(group_id, monday);
+    perform public.get_provisional_group_leader_summary_v2(group_id, monday);
     raise exception 'Nonmember unexpectedly received the live summary.';
   exception when insufficient_privilege then
     null;

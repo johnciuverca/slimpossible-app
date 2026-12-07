@@ -195,7 +195,9 @@ as $$
   where not exists (select 1 from control where effective_from_sunday <= target_current_sunday);
 $$;
 
-create or replace function public.get_provisional_group_leader_summary(
+-- A separate response version keeps the existing RPC shape and grants.
+-- Every displayed leader shares the same best change, including ties.
+create function public.get_provisional_group_leader_summary_v2(
   target_challenge_id uuid,
   target_current_date date
 )
@@ -209,7 +211,8 @@ returns table (
   leader_count bigint,
   leader_names text[],
   leader_latest_dates date[],
-  state text
+  state text,
+  leader_change_kg numeric
 )
 language plpgsql
 stable
@@ -305,9 +308,42 @@ begin
     case when counts.active_count <= 1 then array[]::text[] else leader_arrays.names end,
     case when counts.active_count <= 1 then array[]::date[] else leader_arrays.dates end,
     case when counts.active_count <= 1 then 'solo-challenge'
-      when counts.eligible_count = 0 then 'no-eligible-candidates' else 'leaders' end
-  from counts cross join leader_arrays;
+      when counts.eligible_count = 0 then 'no-eligible-candidates' else 'leaders' end,
+    case when counts.active_count > 1 then best.weight_change end
+  from counts cross join leader_arrays cross join best_change as best;
 end;
+$$;
+revoke all on function public.get_provisional_group_leader_summary_v2(uuid, date)
+  from public, anon, authenticated;
+grant execute on function public.get_provisional_group_leader_summary_v2(uuid, date)
+  to authenticated;
+
+create or replace function public.get_provisional_group_leader_summary(
+  target_challenge_id uuid,
+  target_current_date date
+)
+returns table (
+  challenge_id uuid,
+  current_week_start date,
+  current_week_end date,
+  previous_sunday date,
+  active_participant_count bigint,
+  eligible_participant_count bigint,
+  leader_count bigint,
+  leader_names text[],
+  leader_latest_dates date[],
+  state text
+)
+language sql stable security definer
+set search_path = pg_catalog, public
+as $$
+  select summary.challenge_id, summary.current_week_start, summary.current_week_end,
+    summary.previous_sunday, summary.active_participant_count,
+    summary.eligible_participant_count, summary.leader_count, summary.leader_names,
+    summary.leader_latest_dates, summary.state
+  from public.get_provisional_group_leader_summary_v2(
+    target_challenge_id, target_current_date
+  ) as summary
 $$;
 
 commit;

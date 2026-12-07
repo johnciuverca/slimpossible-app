@@ -172,12 +172,14 @@ function provisionalLeaderResponse({
   challengeId = 'challenge-1',
   eligibleParticipantCount = 2,
   leaderNames = ['Ava', 'Ben'],
+  leaderChangeKg = null,
   state = 'leaders',
 }: {
   activeParticipantCount?: number
   challengeId?: string
   eligibleParticipantCount?: number
   leaderNames?: string[]
+  leaderChangeKg?: number | null
   state?: 'leaders' | 'no-eligible-candidates' | 'solo-challenge'
 } = {}) {
   const currentDate = weeklyCurrentDate()
@@ -190,6 +192,7 @@ function provisionalLeaderResponse({
       current_week_start: week.currentWeekStart,
       eligible_participant_count: eligibleParticipantCount,
       leader_count: leaderNames.length,
+      leader_change_kg: leaderChangeKg,
       leader_latest_dates: leaderNames.map(() => currentDate),
       leader_names: leaderNames,
       previous_sunday: week.previousSunday,
@@ -1949,99 +1952,113 @@ describe('GroupDashboardPage', () => {
     ).toBe(true)
   })
 
-  it('shows a single qualifying member as provisional leader and finalized winner', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    vi.setSystemTime(new Date('2026-12-07T08:00:00Z'))
-    const currentSunday = mostRecentSunday()
-    const previousSundayDate = new Date(`${currentSunday}T00:00:00.000Z`)
-    previousSundayDate.setUTCDate(previousSundayDate.getUTCDate() - 7)
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        response([
-          {
-            created_at: '2026-09-17T10:00:00.000Z',
-            created_by: 'owner-1',
-            description: null,
-            end_date: '2026-10-01',
-            id: 'challenge-1',
-            name: 'Autumn challenge',
-            owner_id: 'owner-1',
-            start_date: '2026-09-17',
-            status: 'active',
-            target_weight_kg: null,
-            updated_at: '2026-09-17T10:00:00.000Z',
-          },
-        ]),
-      )
-      .mockResolvedValueOnce(
-        response([
-          {
-            active_participant_count: 2,
-            average_completion_percentage: 35,
-            challenge_id: 'challenge-1',
-            current_sunday: currentSunday,
-            eligible_participant_count: 1,
-            participants_with_progress_count: 1,
-            participants_with_recorded_weight_count: 1,
-            previous_sunday: previousSundayDate.toISOString().slice(0, 10),
-            reached_target_count: 0,
-            weekly_winner_count: 1,
-            weekly_winner_names: ['Owner'],
-          },
-        ]),
-      )
-      .mockResolvedValueOnce(
-        provisionalLeaderResponse({
-          activeParticipantCount: 2,
-          eligibleParticipantCount: 1,
-          leaderNames: ['Owner'],
-        }),
-      )
-    fetchMock.mockImplementation((input: RequestInfo | URL) =>
-      String(input).includes('/rpc/get_group_weekly_result_display')
-        ? response([
+  it.each([
+    [-0.5, '-0.5 kg'],
+    [0.5, '+0.5 kg'],
+    [0, '0 kg'],
+  ])(
+    'shows Monday leader change %s independently of the finalized winner',
+    async (leaderChangeKg, expectedChange) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      vi.setSystemTime(new Date('2026-12-07T08:00:00Z'))
+      const currentSunday = mostRecentSunday()
+      const previousSundayDate = new Date(`${currentSunday}T00:00:00.000Z`)
+      previousSundayDate.setUTCDate(previousSundayDate.getUTCDate() - 7)
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(
+          response([
             {
-              result_state: 'finalized',
-              finalized_at: '2026-12-06T18:00:00Z',
-              active_participant_count: 2,
-              recorded_participant_count: 1,
-              eligible_participant_count: 1,
-              result_outcome: 'winner',
-              sole_participant_name: null,
-              winner_count: 1,
-              winner_details: [
-                {
-                  member_key: '11111111111111111111111111111111',
-                  display_name: 'Owner',
-                },
-              ],
-              winner_names: ['Owner'],
+              created_at: '2026-09-17T10:00:00.000Z',
+              created_by: 'owner-1',
+              description: null,
+              end_date: '2026-10-01',
+              id: 'challenge-1',
+              name: 'Autumn challenge',
+              owner_id: 'owner-1',
+              start_date: '2026-09-17',
+              status: 'active',
+              target_weight_kg: null,
+              updated_at: '2026-09-17T10:00:00.000Z',
             },
-          ])
-        : response([]),
-    )
+          ]),
+        )
+        .mockResolvedValueOnce(
+          response([
+            {
+              active_participant_count: 2,
+              average_completion_percentage: 35,
+              challenge_id: 'challenge-1',
+              current_sunday: currentSunday,
+              eligible_participant_count: 1,
+              participants_with_progress_count: 1,
+              participants_with_recorded_weight_count: 1,
+              previous_sunday: previousSundayDate.toISOString().slice(0, 10),
+              reached_target_count: 0,
+              weekly_winner_count: 1,
+              weekly_winner_names: ['Previous winner'],
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(
+          provisionalLeaderResponse({
+            activeParticipantCount: 2,
+            eligibleParticipantCount: 1,
+            leaderNames: ['Owner'],
+            leaderChangeKg,
+          }),
+        )
+      fetchMock.mockImplementation((input: RequestInfo | URL) =>
+        String(input).includes('/rpc/get_group_weekly_result_display')
+          ? response([
+              {
+                result_state: 'finalized',
+                finalized_at: '2026-12-06T18:00:00Z',
+                active_participant_count: 2,
+                recorded_participant_count: 1,
+                eligible_participant_count: 1,
+                result_outcome: 'winner',
+                sole_participant_name: null,
+                winner_count: 1,
+                winner_details: [
+                  {
+                    member_key: '11111111111111111111111111111111',
+                    display_name: 'Previous winner',
+                  },
+                ],
+                winner_names: ['Previous winner'],
+              },
+            ])
+          : response([]),
+      )
 
-    renderDashboard(
-      <GroupDashboardPage />,
-      fetchMock,
-      '/group?challenge=challenge-1',
-      'owner-1',
-    )
+      renderDashboard(
+        <GroupDashboardPage />,
+        fetchMock,
+        '/group?challenge=challenge-1',
+        'owner-1',
+      )
 
-    expect(await screen.findByText('35%')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: 'Weekly results' }))
-    expect(
-      await screen.findByRole('list', { name: 'Provisional leaders' }),
-    ).toHaveTextContent('Owner')
-    expect(
-      await screen.findByRole('region', { name: 'Last week’s winner' }),
-    ).toHaveTextContent('Owner')
-    expect(screen.queryByText(/No award was given/)).not.toBeInTheDocument()
-    expect(
-      screen.queryByText(/Shared progress is unavailable for this challenge/),
-    ).not.toBeInTheDocument()
-  })
+      expect(await screen.findByText('35%')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('link', { name: 'Weekly results' }))
+      const leaders = await screen.findByRole('list', {
+        name: 'Provisional leaders',
+      })
+      expect(leaders).toHaveTextContent('Owner')
+      expect(leaders).toHaveTextContent(expectedChange)
+      expect(leaders).not.toHaveTextContent('Previous winner')
+      const finalized = await screen.findByRole('region', {
+        name: 'Last week’s winner',
+      })
+      expect(finalized).toHaveTextContent('Previous winner')
+      expect(finalized).not.toHaveTextContent(expectedChange)
+      expect(screen.getByText('7–14 Dec 2026')).toBeInTheDocument()
+      expect(screen.queryByText(/No award was given/)).not.toBeInTheDocument()
+      expect(
+        screen.queryByText(/Shared progress is unavailable for this challenge/),
+      ).not.toBeInTheDocument()
+    },
+  )
 
   it('keeps authorized summary visible when the provisional RPC fails', async () => {
     const challengePayload = [

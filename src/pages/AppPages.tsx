@@ -66,6 +66,7 @@ import {
 } from '../models/groupProgress'
 import {
   formatGroupWeekRange,
+  formatProvisionalLeaderChange,
   localDateOnly,
   provisionalWeekDates,
   type ProvisionalGroupLeaderSummary,
@@ -2318,6 +2319,13 @@ export function GroupDashboardPage() {
                                   <span className="font-semibold text-slate-950">
                                     {name}
                                   </span>
+                                  {provisionalLeader.leaderChangeKg !== null ? (
+                                    <span className="font-semibold text-slate-950">
+                                      {formatProvisionalLeaderChange(
+                                        provisionalLeader.leaderChangeKg,
+                                      )}
+                                    </span>
+                                  ) : null}
                                   <span className="text-sm text-slate-600">
                                     Latest check-in{' '}
                                     <time
