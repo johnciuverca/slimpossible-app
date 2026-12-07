@@ -28,6 +28,23 @@ describe('determineWeeklyWinners', () => {
     })
   })
 
+  it('awards one qualifying recorder in a group with two active members', () => {
+    const single = eligibility([
+      { participantId: 'participant-ava', weeklyWeightChangeKg: 0 },
+    ])
+    expect(
+      determineWeeklyWinners({ ...single, activeParticipantCount: 2 }),
+    ).toEqual({
+      bestWeeklyChangeKg: 0,
+      state: 'winner',
+      winners: [{ participantId: 'participant-ava' }],
+    })
+    expect(determineWeeklyWinners(single)).toMatchObject({
+      state: 'no-winners',
+      winners: [],
+    })
+  })
+
   it('selects the largest loss as the single weekly winner', () => {
     expect(
       determineWeeklyWinners(
@@ -144,6 +161,7 @@ describe('determineWeeklyWinners', () => {
         weightKg: number
       }>
     }
+    unsafeEligibility.activeParticipantCount = 2
     unsafeEligibility.candidates[0] = {
       ...unsafeEligibility.candidates[0],
       note: 'Private note',

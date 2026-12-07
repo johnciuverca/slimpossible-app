@@ -20,6 +20,25 @@ describe('interpolateMissingWeights', () => {
     ])
   })
 
+  // These same weight pairs are checked against the provisional SQL projection.
+  it.each([
+    ['2026-12-07', 80.1, 80.05],
+    ['2026-12-08', 81.05, 80.4],
+  ])(
+    'interpolates the prior Sunday from Saturday and %s',
+    (date, weightKg, expected) => {
+      expect(
+        interpolateMissingWeightsForDates(
+          [
+            { date: '2026-12-05', weightKg: 80.05 },
+            { date, weightKg },
+          ],
+          ['2026-12-06'],
+        ),
+      ).toEqual([{ date: '2026-12-06', weightKg: expected }])
+    },
+  )
+
   it('rounds nonterminating estimates to the nearest 0.05 kg without tails', () => {
     expect(
       interpolateMissingWeights([

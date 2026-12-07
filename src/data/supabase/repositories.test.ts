@@ -349,7 +349,7 @@ describe('Supabase repositories', () => {
       { target_challenge_id: 'group-a' },
     )
   })
-  it('maps only names, comparison dates, and counts for provisional leaders', async () => {
+  it('maps only names, comparison dates, counts and shared signed change for provisional leaders', async () => {
     stubResponse([
       {
         active_participant_count: 3,
@@ -358,6 +358,8 @@ describe('Supabase repositories', () => {
         current_week_start: '2026-09-14',
         eligible_participant_count: 2,
         leader_count: 2,
+        leader_change_kg: -0.75,
+        leader_estimated_baselines: [false, true],
         leader_latest_dates: ['2026-09-20', '2026-09-18'],
         leader_names: ['Ava', 'Ben'],
         previous_sunday: '2026-09-13',
@@ -379,6 +381,8 @@ describe('Supabase repositories', () => {
         currentWeekStart: '2026-09-14',
         eligibleParticipantCount: 2,
         leaderCount: 2,
+        leaderChangeKg: -0.75,
+        leaderEstimatedBaselines: [false, true],
         leaderLatestDates: ['2026-09-20', '2026-09-18'],
         leaderNames: ['Ava', 'Ben'],
         previousSunday: '2026-09-13',
@@ -390,12 +394,64 @@ describe('Supabase repositories', () => {
     expect(JSON.stringify(result)).not.toContain('raw_history')
     const request = vi.mocked(fetch).mock.calls[0]
     expect(String(request?.[0])).toContain(
-      '/rpc/get_provisional_group_leader_summary',
+      '/rpc/get_provisional_group_leader_summary_v2',
     )
     expect(JSON.parse(String(request?.[1]?.body))).toEqual({
       target_challenge_id: 'challenge-1',
       target_current_date: '2026-09-15',
     })
+  })
+
+  it('falls back to the existing leader RPC only if the new version is missing', async () => {
+    const json = (body: unknown, status: number) =>
+      new Response(JSON.stringify(body), {
+        headers: { 'Content-Type': 'application/json' },
+        status,
+      })
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        json({ code: 'PGRST202', message: 'Function not found' }, 404),
+      )
+      .mockResolvedValueOnce(
+        json(
+          [
+            {
+              active_participant_count: 2,
+              challenge_id: 'challenge-1',
+              current_week_start: '2026-12-07',
+              current_week_end: '2026-12-13',
+              previous_sunday: '2026-12-06',
+              eligible_participant_count: 1,
+              leader_count: 1,
+              leader_names: ['Ava'],
+              leader_latest_dates: ['2026-12-07'],
+              state: 'leaders',
+            },
+          ],
+          200,
+        ),
+      )
+      .mockResolvedValueOnce(
+        json({ code: '42501', message: 'Group membership required' }, 403),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+    const group = createRepositories(client).groupProgress
+    expect(
+      await group.getProvisionalLeader('challenge-1', '2026-12-07'),
+    ).toMatchObject({
+      state: 'success',
+      data: { leaderNames: ['Ava'], leaderChangeKg: null },
+    })
+    expect(new URL(String(fetchMock.mock.calls[1]?.[0])).pathname).toBe(
+      '/rest/v1/rpc/get_provisional_group_leader_summary',
+    )
+    expect(
+      await group.getProvisionalLeader('challenge-1', '2026-12-07'),
+    ).toMatchObject({
+      state: 'error',
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 
   it('maps only aggregate group fields from the authorized RPC response', async () => {

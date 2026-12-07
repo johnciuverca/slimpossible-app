@@ -11,9 +11,10 @@ export type WeeklyWinners = {
 }
 
 export function determineWeeklyWinners({
+  activeParticipantCount,
   candidates,
 }: WeeklyProgressEligibility): WeeklyWinners {
-  if (candidates.length === 0) {
+  if (activeParticipantCount <= 1 || candidates.length === 0) {
     return {
       bestWeeklyChangeKg: null,
       state: 'no-winners',

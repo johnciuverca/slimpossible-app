@@ -437,9 +437,9 @@ export function GroupChartHistory({
                       Hollow points estimate missing dates only between a
                       member’s explicitly shared entries. Each member starts at
                       their first explicitly shared weight; unshared starting
-                      values are not added. Estimates are visual only.
-                      Corrections and removed shares update this chart on
-                      refresh.
+                      values are not added. Estimates do not count as recorded
+                      check-ins. Corrections and removed shares update this
+                      chart on refresh.
                     </p>
                     <div
                       role="region"

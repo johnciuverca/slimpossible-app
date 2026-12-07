@@ -6,7 +6,9 @@ export type ProvisionalGroupLeaderSummary = {
   currentWeekEnd: DateOnly
   currentWeekStart: DateOnly
   eligibleParticipantCount: number
+  leaderChangeKg: number | null
   leaderCount: number
+  leaderEstimatedBaselines: boolean[]
   leaderLatestDates: DateOnly[]
   leaderNames: string[]
   previousSunday: DateOnly
@@ -72,4 +74,11 @@ export function formatGroupWeekRange(sunday: DateOnly) {
     return `${startLabel}–${date.format(end)}`
   }
   return `${start.getUTCDate()}–${date.format(end)}`
+}
+
+export function formatProvisionalLeaderChange(changeKg: number) {
+  return `${new Intl.NumberFormat(undefined, {
+    maximumFractionDigits: 2,
+    signDisplay: 'exceptZero',
+  }).format(changeKg)} kg`
 }

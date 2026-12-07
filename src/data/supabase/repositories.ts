@@ -523,6 +523,8 @@ function mapGroupProgress(row: GroupProgressRow): GroupProgressSummary {
 
 function mapProvisionalGroupLeader(
   row: ProvisionalGroupLeaderRow,
+  leaderChangeKg: number | null,
+  leaderEstimatedBaselines: boolean[] | null,
 ): ProvisionalGroupLeaderSummary {
   if (
     typeof row.challenge_id !== 'string' ||
@@ -540,6 +542,16 @@ function mapProvisionalGroupLeader(
     row.leader_latest_dates.some((date) => typeof date !== 'string') ||
     row.leader_names.length !== row.leader_latest_dates.length ||
     row.leader_count !== row.leader_names.length ||
+    (leaderChangeKg !== null &&
+      (row.state !== 'leaders' ||
+        row.leader_count === 0 ||
+        !Number.isFinite(leaderChangeKg))) ||
+    (leaderEstimatedBaselines !== null &&
+      (!Array.isArray(leaderEstimatedBaselines) ||
+        leaderEstimatedBaselines.length !== row.leader_count ||
+        leaderEstimatedBaselines.some(
+          (estimated) => typeof estimated !== 'boolean',
+        ))) ||
     !['leaders', 'no-eligible-candidates', 'solo-challenge'].includes(row.state)
   ) {
     throw new Error('Invalid provisional group leader response')
@@ -551,7 +563,11 @@ function mapProvisionalGroupLeader(
     currentWeekEnd: row.current_week_end,
     currentWeekStart: row.current_week_start,
     eligibleParticipantCount: row.eligible_participant_count,
+    leaderChangeKg,
     leaderCount: row.leader_count,
+    leaderEstimatedBaselines: leaderEstimatedBaselines
+      ? [...leaderEstimatedBaselines]
+      : row.leader_names.map(() => false),
     leaderLatestDates: [...row.leader_latest_dates],
     leaderNames: [...row.leader_names],
     previousSunday: row.previous_sunday,
@@ -995,13 +1011,18 @@ export function createRepositories(client: DatabaseClient): Repositories {
         return result
       },
       async getProvisionalLeader(challengeId, currentDate) {
-        const { data, error } = await client.rpc(
-          'get_provisional_group_leader_summary',
-          {
-            target_challenge_id: challengeId,
-            target_current_date: currentDate,
-          },
+        const args = {
+          target_challenge_id: challengeId,
+          target_current_date: currentDate,
+        }
+        const versioned = await client.rpc(
+          'get_provisional_group_leader_summary_v2',
+          args,
         )
+        const needsLegacy = versioned.error?.code === 'PGRST202'
+        const { data, error } = needsLegacy
+          ? await client.rpc('get_provisional_group_leader_summary', args)
+          : versioned
 
         if (error) {
           return {
@@ -1012,7 +1033,16 @@ export function createRepositories(client: DatabaseClient): Repositories {
 
         const result = mapSingle(
           data?.[0] ?? null,
-          mapProvisionalGroupLeader,
+          (row) =>
+            mapProvisionalGroupLeader(
+              row,
+              needsLegacy
+                ? null
+                : (versioned.data?.[0]?.leader_change_kg ?? null),
+              needsLegacy
+                ? null
+                : (versioned.data?.[0]?.leader_estimated_baselines ?? null),
+            ),
           'provisional group leader',
         )
         if (
