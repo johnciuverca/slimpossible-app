@@ -38,6 +38,61 @@ const legendName = (item: Element) => {
   return copy.textContent?.trim()
 }
 describe('Group chart history', () => {
+  it('uses the Overview chart presentation in Charts and keeps member filters', async () => {
+    render(
+      <GroupChartHistory
+        challengeId="group"
+        viewerId="viewer"
+        persistence={persistence(
+          vi.fn().mockResolvedValue({
+            state: 'success',
+            data: [
+              ...rows,
+              {
+                memberKey: 'b',
+                displayName: 'Ben',
+                date: '2026-09-01',
+                weightKg: 80,
+              },
+              {
+                memberKey: 'b',
+                displayName: 'Ben',
+                date: '2026-09-20',
+                weightKg: 79.5,
+              },
+            ],
+          }),
+        )}
+        refreshVersion={0}
+        view="charts"
+      />,
+    )
+
+    const chart = await screen.findByRole('img', {
+      name: 'Weight (kg) — shared group history',
+    })
+    expect(screen.getByRole('heading', { name: 'Group charts' })).toBeVisible()
+    expect(
+      screen.getByRole('group', { name: 'Chart date range controls' }),
+    ).toHaveClass('group-overview-chart-controls')
+    expect(chart.closest('section')).toHaveClass(
+      'p-3',
+      'sm:px-5',
+      'sm:pt-3',
+      'sm:pb-5',
+    )
+    expect(
+      screen.getByRole('tablist', { name: 'Shared group members' }),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Show all dates' })).toBeVisible()
+    fireEvent.click(screen.getByRole('tab', { name: 'Ben' }))
+    expect(screen.getByText('Ben · shared with this group only')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Show last 1 week' }))
+    expect(
+      screen.getByRole('button', { name: 'Show last 1 week' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('keeps a clipped one-date week daily in the Group chart', async () => {
     const entries: GroupChartEntry[] = [
       { memberKey: 'a', displayName: 'Ava', date: '2026-11-16', weightKg: 92 },
