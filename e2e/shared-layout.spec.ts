@@ -39,6 +39,18 @@ for (const width of [320, 390, 768, 1280, 1920]) {
       expect(insets.left, JSON.stringify(insets)).toBeCloseTo(insets.right, 0)
     }
     await expectBalancedAccountHighlight()
+    const dashboardProfileBackground = await account.evaluate(
+      (summary) => getComputedStyle(summary).backgroundColor,
+    )
+    await account.hover()
+    await expect
+      .poll(() =>
+        account.evaluate(
+          (summary) => getComputedStyle(summary).backgroundColor,
+        ),
+      )
+      .not.toBe(dashboardProfileBackground)
+    await expectBalancedAccountHighlight()
     await expect(dashboard).toHaveAttribute('aria-current', 'page')
     await expect(dashboard).toHaveAttribute('href', '/dashboard')
     await group.click()
@@ -64,6 +76,18 @@ for (const width of [320, 390, 768, 1280, 1920]) {
     ).toBe('rgb(26, 28, 26)')
     await expect(dashboard).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     await expect(account).toBeVisible()
+    await expectBalancedAccountHighlight()
+    const groupProfileBackground = await account.evaluate(
+      (summary) => getComputedStyle(summary).backgroundColor,
+    )
+    await account.hover()
+    await expect
+      .poll(() =>
+        account.evaluate(
+          (summary) => getComputedStyle(summary).backgroundColor,
+        ),
+      )
+      .not.toBe(groupProfileBackground)
     await expectBalancedAccountHighlight()
     if (width > 640) {
       const visibleInkCenters = await page.evaluate(() => {
