@@ -55,22 +55,32 @@ export function WeightPageHeader({
 
 export function StandaloneRecordWeightAction({
   onRecorded,
+  groupId,
 }: {
   onRecorded?: () => void
+  groupId?: string
 }) {
   const workspace = usePersonalWorkspace()
-  return <RecordWeightAction workspace={workspace} onRecorded={onRecorded} />
+  return (
+    <RecordWeightAction
+      workspace={workspace}
+      onRecorded={onRecorded}
+      groupId={groupId}
+    />
+  )
 }
 
 export function RecordWeightAction({
   workspace,
   onRecorded,
+  groupId,
   presentation = 'button',
   showSavedFeedback = true,
   onOpen,
 }: {
   workspace: PersonalWorkspace
   onRecorded?: () => void
+  groupId?: string
   presentation?: 'button' | 'card'
   showSavedFeedback?: boolean
   onOpen?: () => void
@@ -132,6 +142,7 @@ export function RecordWeightAction({
           key={workspace.ownerKey}
           workspace={workspace}
           entry={entry}
+          preselectSharedChallengeId={groupId}
           onClose={() => setOpenOwner(null)}
           onSaved={() => {
             setOpenOwner(null)

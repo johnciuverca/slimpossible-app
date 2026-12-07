@@ -2234,6 +2234,7 @@ export function GroupDashboardPage() {
         <GroupSubnavActions>
           {!showOverviewRecordAction ? (
             <StandaloneRecordWeightAction
+              groupId={selectedChallengeId || undefined}
               onRecorded={() => setReloadKey((value) => value + 1)}
             />
           ) : null}
@@ -2679,6 +2680,7 @@ export function GroupDashboardPage() {
                       {showOverviewRecordAction ? (
                         <div className="group-checkin-action shrink-0 [&_button]:min-h-11">
                           <StandaloneRecordWeightAction
+                            groupId={selectedChallengeId || undefined}
                             onRecorded={() =>
                               setReloadKey((value) => value + 1)
                             }
