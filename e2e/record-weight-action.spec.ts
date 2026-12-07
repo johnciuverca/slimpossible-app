@@ -571,7 +571,7 @@ for (const width of [1280, 390, 430]) {
       '/dashboard',
       '/challenges',
       '/progress',
-      '/group',
+      '/group?challenge=dashboard-active',
       '/goals',
       '/weigh-ins',
     ]) {
@@ -593,12 +593,12 @@ for (const width of [1280, 390, 430]) {
           exact: true,
         }),
       ).not.toBeChecked()
-      await expect(
-        emptyEditor.getByRole('checkbox', {
-          name: 'Synthetic active group',
-          exact: true,
-        }),
-      ).not.toBeChecked()
+      const activeGroup = emptyEditor.getByRole('checkbox', {
+        name: 'Synthetic active group',
+        exact: true,
+      })
+      if (path.startsWith('/group')) await expect(activeGroup).toBeChecked()
+      else await expect(activeGroup).not.toBeChecked()
     }
     await page.goto(fixture('/dashboard'))
     await action.click()

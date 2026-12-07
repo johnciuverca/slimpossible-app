@@ -529,6 +529,11 @@ for (const width of [320, 390, 430, 1280]) {
       .getByRole('group', { name: /Chart point details/ })
       .getByRole('button', { name: 'Record weight', exact: true })
       .click()
+    const defaultShare = create.getByRole('checkbox', {
+      name: 'Synthetic active group',
+    })
+    await expect(defaultShare).toBeChecked()
+    await defaultShare.uncheck()
     await create
       .getByRole('button', { name: 'Save weight', exact: true })
       .click()
