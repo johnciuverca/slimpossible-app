@@ -46,10 +46,7 @@ import {
 import { isEligibleSharingGroup } from '../models/groupSharingEligibility'
 import type { ParticipantMilestones } from '../models/participantMilestones'
 import { createParticipantMilestones } from '../models/participantMilestones'
-import {
-  reconcileMilestoneCelebration,
-  reconcileWeeklyWinCelebration,
-} from '../models/progressCelebrations'
+import { reconcileMilestoneCelebration } from '../models/progressCelebrations'
 import {
   createParticipantDashboardFlow,
   type ParticipantDashboardFlow,
@@ -68,14 +65,13 @@ import {
   type GroupWeighInHistoryEntry,
 } from '../models/groupProgress'
 import {
+  formatGroupWeekRange,
   localDateOnly,
   provisionalWeekDates,
   type ProvisionalGroupLeaderSummary,
 } from '../models/provisionalGroupLeader'
-import { createSavedWeeklyWinCelebration } from '../models/weeklyCelebrations'
 import {
-  mostRecentWeeklySunday,
-  previousWeeklySunday,
+  weeklyProvisionalCutoff,
   weeklyCurrentDate,
 } from '../models/weeklyFinalization'
 import { calculateDailyWeightChange } from '../models/weightChange'
@@ -155,7 +151,6 @@ type GroupDashboardData = {
   weeklyWinCountsState: 'error' | 'loading' | 'ready'
   weeklyResultDisplay: GroupWeeklyResultDisplay | null
   weeklyResultDisplayState: 'error' | 'loading' | 'ready'
-  weeklyResultSunday: string
 }
 
 type PersonalDashboardSnapshot = {
@@ -1491,7 +1486,16 @@ export function GroupDashboardPage() {
   )
   const challengeParam = searchParams.get('challenge')
   const persistence = useMemo(() => createPersistence(authState), [authState])
-  const [localToday, setLocalToday] = useState(() => weeklyCurrentDate())
+  const [weeklyClock, setWeeklyClock] = useState(() => new Date())
+  const localToday = weeklyCurrentDate(weeklyClock)
+  const {
+    currentWeekEnd: checkInSunday,
+    currentWeekStart,
+    previousSunday,
+  } = provisionalWeekDates(localToday)
+  const currentWeekRange = formatGroupWeekRange(checkInSunday)
+  const currentWeekLocked =
+    weeklyClock >= weeklyProvisionalCutoff(checkInSunday)
   const [savedData, setData] = useState<GroupDashboardData | null>(null)
   const [savedChallenges, setChallenges] = useState<Challenge[]>([])
   const weightRevision = usePersonalWeightRevision(ownerId ?? '')
@@ -1503,7 +1507,6 @@ export function GroupDashboardPage() {
   const [message, setMessage] = useState('')
   const [messageTone, setMessageTone] = useState<FeedbackTone>('info')
   const [reloadKey, setReloadKey] = useState(0)
-  const [weeklyAnnouncement, setWeeklyAnnouncement] = useState('')
   const [hasOpenedCreateJoinActions, setHasOpenedCreateJoinActions] =
     useState(false)
   const personalWorkspace = usePersonalWorkspace({
@@ -1516,8 +1519,7 @@ export function GroupDashboardPage() {
 
   useEffect(() => {
     const refreshLocalDate = () => {
-      const today = weeklyCurrentDate()
-      setLocalToday((current) => (current === today ? current : today))
+      setWeeklyClock(new Date())
     }
     const interval = window.setInterval(refreshLocalDate, 60_000)
     window.addEventListener('focus', refreshLocalDate)
@@ -1553,7 +1555,6 @@ export function GroupDashboardPage() {
   )
   const memberProgress = visibleMemberProgressSnapshot.rows
   const memberProgressState = visibleMemberProgressSnapshot.state
-  const checkInSunday = provisionalWeekDates(localToday).currentWeekEnd
   const checkInSnapshotKey = data
     ? JSON.stringify([requestKey, data.challenge.id, checkInSunday, reloadKey])
     : ''
@@ -1712,12 +1713,11 @@ export function GroupDashboardPage() {
     let current = true
     let latestRequest = 0
     const challengeId = data?.challenge.id
-    const currentSunday = data?.summary.currentSunday
     const loadDisplay =
       persistence.mode === 'remote'
         ? persistence.repositories.groupProgress.getWeeklyResultDisplay
         : undefined
-    if (!challengeId || !currentSunday || !loadDisplay) {
+    if (!challengeId || !loadDisplay) {
       if (challengeId) {
         setData((currentData) =>
           currentData?.challenge.id === challengeId
@@ -1739,21 +1739,8 @@ export function GroupDashboardPage() {
         : currentData,
     )
     const refreshDisplay = () => {
-      const resultSunday = mostRecentWeeklySunday()
       const requestId = ++latestRequest
-      setData((currentData) =>
-        currentData?.challenge.id === challengeId
-          ? currentData.weeklyResultSunday === resultSunday
-            ? currentData
-            : {
-                ...currentData,
-                weeklyResultSunday: resultSunday,
-                weeklyResultDisplay: null,
-                weeklyResultDisplayState: 'loading',
-              }
-          : currentData,
-      )
-      void loadDisplay(challengeId, resultSunday)
+      void loadDisplay(challengeId, previousSunday)
         .then((result) => {
           if (!current || requestId !== latestRequest) return
           setData((currentData) =>
@@ -1789,7 +1776,7 @@ export function GroupDashboardPage() {
       current = false
       window.clearInterval(refreshInterval)
     }
-  }, [data?.challenge.id, data?.summary.currentSunday, persistence])
+  }, [data?.challenge.id, persistence, previousSunday])
 
   const ownMemberKey =
     data && ownerId ? ownGroupMemberKey(data.challenge.id, ownerId) : null
@@ -1909,7 +1896,6 @@ export function GroupDashboardPage() {
       setLoadedKey(requestKey)
       setChallenges([])
       setData(null)
-      setWeeklyAnnouncement('')
       if (authState.status !== 'signed-in' || !ownerId) {
         setData(null)
         setChallenges([])
@@ -1978,13 +1964,11 @@ export function GroupDashboardPage() {
       if (!isCurrent) return
       if (result.state !== 'success') {
         setData(null)
-        setWeeklyAnnouncement('')
         setMessage(
           'Shared progress is unavailable for this challenge right now. Try refreshing.',
         )
         setMessageTone('error')
       } else {
-        const weeklyCelebration = createSavedWeeklyWinCelebration(result.data)
         setData({
           challenge,
           provisionalLeader: null,
@@ -1994,13 +1978,7 @@ export function GroupDashboardPage() {
           weeklyWinCountsState: 'loading',
           weeklyResultDisplay: null,
           weeklyResultDisplayState: 'loading',
-          weeklyResultSunday: result.data.currentSunday,
         })
-        setWeeklyAnnouncement(
-          persistence.repositories.groupProgress.getWeeklyResultDisplay
-            ? ''
-            : reconcileWeeklyWinCelebration(ownerId, weeklyCelebration),
-        )
         setMessage('')
         setMessageTone('info')
         setIsLoading(false)
@@ -2015,7 +1993,10 @@ export function GroupDashboardPage() {
 
           if (
             provisionalResult.state === 'success' &&
-            provisionalResult.data.challengeId === challenge.id
+            provisionalResult.data.challengeId === challenge.id &&
+            provisionalResult.data.currentWeekStart === currentWeekStart &&
+            provisionalResult.data.currentWeekEnd === checkInSunday &&
+            provisionalResult.data.previousSunday === previousSunday
           ) {
             setData((currentData) =>
               currentData?.challenge.id === challenge.id
@@ -2057,103 +2038,43 @@ export function GroupDashboardPage() {
     reloadKey,
     requestKey,
     localToday,
+    currentWeekStart,
+    checkInSunday,
+    previousSunday,
   ])
 
   const summary = data?.summary
   const provisionalLeader = data?.provisionalLeader
-  const weeklyCelebration = summary
-    ? createSavedWeeklyWinCelebration(summary)
-    : null
   const weeklyResultDisplay = data?.weeklyResultDisplay
-  const weeklyResultDisplayState = data?.weeklyResultDisplayState ?? 'loading'
-  const weeklyResultApiAvailable =
-    persistence.mode === 'remote' &&
-    Boolean(persistence.repositories.groupProgress.getWeeklyResultDisplay)
-  const hasManagedWeeklyResult = Boolean(
-    weeklyResultApiAvailable &&
-    !(
-      data?.weeklyResultDisplayState === 'ready' &&
-      weeklyResultDisplay &&
-      ['disabled', 'not_available'].includes(weeklyResultDisplay.state)
-    ),
-  )
-  const weeklyWinnerNames = hasManagedWeeklyResult
-    ? (weeklyResultDisplay?.winnerNames ?? [])
-    : (weeklyCelebration?.winnerNames ?? [])
-  const weeklyWinnerEntries =
-    hasManagedWeeklyResult && weeklyResultDisplay?.state === 'finalized'
-      ? weeklyResultDisplay.winnerDetails
-      : weeklyWinnerNames.map((displayName) => ({
-          displayName,
-          memberKey: null,
-        }))
-  const weeklyResultHeading = (() => {
-    if (!hasManagedWeeklyResult) {
-      if (weeklyCelebration?.state === 'shared-winners')
-        return 'Shared weekly winners'
-      if (weeklyCelebration?.state === 'single-winner') return 'Weekly winner'
-      return 'No weekly winner yet'
+  const finalizedLastWeek =
+    weeklyResultDisplay?.state === 'finalized' ? weeklyResultDisplay : null
+  const weeklyWinnerEntries = finalizedLastWeek?.winnerDetails ?? []
+  const weeklyResultHeading =
+    finalizedLastWeek && finalizedLastWeek.winnerCount > 1
+      ? 'Last week’s winners'
+      : finalizedLastWeek?.winnerCount === 1
+        ? 'Last week’s winner'
+        : 'Last week’s result'
+  const weeklyResultMessage = (() => {
+    if (finalizedLastWeek) {
+      if (finalizedLastWeek.winnerCount > 0)
+        return 'Finalized. This award is locked.'
+      if (finalizedLastWeek.resultOutcome === 'sole_participant')
+        return 'Solo challenge. No competitive win was awarded.'
+      if (finalizedLastWeek.recordedParticipantCount === 1)
+        return 'Only one member recorded a Sunday weigh-in. No award was given.'
+      if (finalizedLastWeek.resultOutcome === 'sole_eligible')
+        return 'Only one member had an eligible Sunday weigh-in and baseline. No award was given.'
+      if (finalizedLastWeek.recordedParticipantCount === 0)
+        return 'No members recorded a Sunday weigh-in. No award was given.'
+      return 'No member had an eligible Sunday weigh-in and baseline. No award was given.'
     }
-    if (!weeklyResultDisplay) {
-      return weeklyResultDisplayState === 'loading'
-        ? 'Loading weekly result status'
-        : 'Weekly result status unavailable'
-    }
-    if (
-      weeklyResultDisplay.state !== 'finalized' &&
-      weeklyResultDisplay.state !== 'provisional'
-    ) {
-      return 'Weekly result status unavailable'
-    }
-    const phase =
-      weeklyResultDisplay.state === 'finalized' ? 'Final' : 'Provisional'
-    const participationSuffix =
-      weeklyResultDisplay.recordedParticipantCount <
-      weeklyResultDisplay.activeParticipantCount
-        ? ` — ${weeklyResultDisplay.recordedParticipantCount} of ${weeklyResultDisplay.activeParticipantCount} members recorded`
-        : ''
-    if (weeklyResultDisplay.winnerCount > 1)
-      return `${phase} shared weekly winners${participationSuffix}`
-    if (weeklyResultDisplay.winnerCount === 1)
-      return `${phase} weekly winner${participationSuffix}`
-    if (weeklyResultDisplay.resultOutcome === 'sole_participant')
-      return 'Solo challenge — no competitive win'
-    if (weeklyResultDisplay.resultOutcome === 'sole_eligible') {
-      return weeklyResultDisplay.recordedParticipantCount === 1
-        ? 'Only participant to record'
-        : 'Only eligible participant — no competitive win'
-    }
-    return 'No eligible result'
+    if (data?.weeklyResultDisplayState === 'loading')
+      return 'Checking last week’s result…'
+    if (weeklyResultDisplay?.state === 'pending')
+      return 'Last week’s result is pending because a required Sunday snapshot is unavailable.'
+    return 'Last week’s finalized result is unavailable.'
   })()
-  const weeklyResultMessage = hasManagedWeeklyResult
-    ? weeklyResultDisplay?.state === 'provisional'
-      ? `${weeklyResultDisplay.recordedParticipantCount} of ${weeklyResultDisplay.activeParticipantCount} active members have an actual Sunday weigh-in; ${weeklyResultDisplay.eligibleParticipantCount} have a usable baseline. The result locks at Sunday 20:00 Europe/Bucharest.`
-      : weeklyResultDisplay?.state === 'finalized'
-        ? `Finalized${weeklyResultDisplay.finalizedAt ? ` ${new Date(weeklyResultDisplay.finalizedAt).toLocaleString(undefined, { timeZone: 'Europe/Bucharest' })}` : ''}. This award is locked.`
-        : weeklyResultDisplay?.state === 'pending'
-          ? 'The weekly result is pending because a required Sunday snapshot is unavailable.'
-          : weeklyResultDisplayState === 'loading'
-            ? 'Checking the weekly result.'
-            : 'The weekly result status is unavailable. Try refreshing before relying on the displayed winner.'
-    : weeklyCelebration?.message
-  const displayedCurrentSunday =
-    hasManagedWeeklyResult && data?.weeklyResultSunday
-      ? data.weeklyResultSunday
-      : summary?.currentSunday
-  const displayedPreviousSunday = displayedCurrentSunday
-    ? previousWeeklySunday(displayedCurrentSunday)
-    : summary?.previousSunday
-  const finalizedThisProvisionalWeek = Boolean(
-    hasManagedWeeklyResult &&
-    weeklyResultDisplayState === 'ready' &&
-    weeklyResultDisplay?.state === 'finalized' &&
-    displayedCurrentSunday === provisionalWeekDates(localToday).currentWeekEnd,
-  )
-  const showProvisionalLeader =
-    (!hasManagedWeeklyResult ||
-      (weeklyResultDisplayState === 'ready' && Boolean(weeklyResultDisplay)) ||
-      data?.provisionalLeaderState === 'error') &&
-    !finalizedThisProvisionalWeek
   const selectedChallengeId =
     challengeParam ||
     data?.challenge.id ||
@@ -2234,6 +2155,7 @@ export function GroupDashboardPage() {
         <GroupSubnavActions>
           {!showOverviewRecordAction ? (
             <StandaloneRecordWeightAction
+              groupId={selectedChallengeId || undefined}
               onRecorded={() => setReloadKey((value) => value + 1)}
             />
           ) : null}
@@ -2326,121 +2248,124 @@ export function GroupDashboardPage() {
                 }
               >
                 {section === 'weekly-results' ? (
-                  <div
-                    className={`grid gap-5 ${showProvisionalLeader ? 'lg:grid-cols-2' : ''}`}
-                  >
-                    {showProvisionalLeader ? (
-                      <section
-                        aria-labelledby="provisional-leader-heading"
-                        className="group-overview-leader min-w-0 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 sm:p-7"
+                  <div className="grid gap-5 lg:grid-cols-2">
+                    <section
+                      aria-labelledby="provisional-leader-heading"
+                      className="group-overview-leader min-w-0 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 sm:p-7"
+                    >
+                      <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-800">
+                        This week
+                      </p>
+                      <p className="mt-1 text-sm text-slate-700">
+                        {currentWeekRange}
+                      </p>
+                      <p className="mt-1 text-sm text-slate-700">
+                        Sunday check-in:{' '}
+                        <time dateTime={checkInSunday}>
+                          {formatDate(checkInSunday)}
+                        </time>
+                        {' · '}20:00 cutoff
+                      </p>
+                      <h2
+                        className="mt-2 text-xl font-bold text-slate-950"
+                        id="provisional-leader-heading"
                       >
-                        <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-800">
-                          This week
+                        Provisional leader
+                      </h2>
+                      {currentWeekLocked ? (
+                        <p className="mt-4 text-sm text-slate-700">
+                          The Sunday cutoff has passed. The next provisional
+                          week opens Monday.
                         </p>
-                        <h2
-                          className="mt-2 text-xl font-bold text-slate-950"
-                          id="provisional-leader-heading"
+                      ) : data.provisionalLeaderState === 'loading' ? (
+                        <p
+                          className="mt-4 text-sm text-slate-700"
+                          role="status"
                         >
-                          Provisional leader
-                        </h2>
-                        {data.provisionalLeaderState === 'loading' ? (
-                          <p
-                            className="mt-4 text-sm text-slate-700"
-                            role="status"
-                          >
-                            Loading this week’s group update…
-                          </p>
-                        ) : data.provisionalLeaderState === 'error' ? (
-                          <p
-                            className="mt-4 text-sm text-slate-700"
-                            role="status"
-                          >
-                            Provisional group progress is unavailable right now.
-                          </p>
-                        ) : provisionalLeader?.state === 'leaders' ? (
-                          <>
-                            <p className="mt-3 text-sm text-slate-700">
-                              Comparing check-ins since Sunday{' '}
-                              <time dateTime={provisionalLeader.previousSunday}>
-                                {formatDate(provisionalLeader.previousSunday)}
-                              </time>
-                              ; this week runs{' '}
-                              <time
-                                dateTime={provisionalLeader.currentWeekStart}
-                              >
-                                {formatDate(provisionalLeader.currentWeekStart)}
-                              </time>{' '}
-                              to{' '}
-                              <time dateTime={provisionalLeader.currentWeekEnd}>
-                                {formatDate(provisionalLeader.currentWeekEnd)}
-                              </time>
-                              .
-                            </p>
-                            <p className="mt-4 text-lg font-bold text-slate-950">
-                              {provisionalLeader.leaderCount > 1
-                                ? 'Shared provisional leaders'
-                                : 'Current provisional leader'}
-                            </p>
-                            <ul
-                              aria-label="Provisional leaders"
-                              className="mt-2 space-y-2"
-                            >
-                              {provisionalLeader.leaderNames.map(
-                                (name, index) => (
-                                  <li
-                                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-xl bg-white/80 px-4 py-3"
-                                    key={`${name}-${index}`}
-                                  >
-                                    <span className="font-semibold text-slate-950">
-                                      {name}
-                                    </span>
-                                    <span className="text-sm text-slate-600">
-                                      Latest check-in{' '}
-                                      <time
-                                        dateTime={
-                                          provisionalLeader.leaderLatestDates[
-                                            index
-                                          ]
-                                        }
-                                      >
-                                        {formatDate(
-                                          provisionalLeader.leaderLatestDates[
-                                            index
-                                          ],
-                                        )}
-                                      </time>
-                                    </span>
-                                  </li>
-                                ),
-                              )}
-                            </ul>
-                            <p className="mt-3 text-sm leading-6 text-slate-700">
-                              {provisionalLeader.eligibleParticipantCount} of{' '}
-                              {provisionalLeader.activeParticipantCount} active
-                              members have both comparison check-ins. Ties are
-                              shared; this result is provisional until Sunday.
-                            </p>
-                          </>
-                        ) : provisionalLeader?.state ===
-                          'no-eligible-candidates' ? (
-                          <p className="mt-4 text-sm leading-6 text-slate-700">
-                            No provisional leader is available yet. A member
-                            needs a saved check-in on Sunday{' '}
+                          Loading this week’s group update…
+                        </p>
+                      ) : data.provisionalLeaderState === 'error' ? (
+                        <p
+                          className="mt-4 text-sm text-slate-700"
+                          role="status"
+                        >
+                          Provisional group progress is unavailable right now.
+                        </p>
+                      ) : provisionalLeader?.state === 'leaders' ? (
+                        <>
+                          <p className="mt-3 text-sm text-slate-700">
+                            Comparing check-ins since Sunday{' '}
                             <time dateTime={provisionalLeader.previousSunday}>
                               {formatDate(provisionalLeader.previousSunday)}
-                            </time>{' '}
-                            and one during this week. The result updates as
-                            saved check-ins change.
+                            </time>
+                            .
                           </p>
-                        ) : (
-                          <p className="mt-4 text-sm leading-6 text-slate-700">
-                            {provisionalLeader?.activeParticipantCount === 0
-                              ? 'No active members are available for a provisional result.'
-                              : 'At least two active members are needed for a provisional group result.'}
+                          <p className="mt-4 text-lg font-bold text-slate-950">
+                            {provisionalLeader.leaderCount > 1
+                              ? 'Shared provisional leaders'
+                              : 'Current provisional leader'}
                           </p>
-                        )}
-                      </section>
-                    ) : null}
+                          <ul
+                            aria-label="Provisional leaders"
+                            className="mt-2 space-y-2"
+                          >
+                            {provisionalLeader.leaderNames.map(
+                              (name, index) => (
+                                <li
+                                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-xl bg-white/80 px-4 py-3"
+                                  key={`${name}-${index}`}
+                                >
+                                  <span className="font-semibold text-slate-950">
+                                    {name}
+                                  </span>
+                                  <span className="text-sm text-slate-600">
+                                    Latest check-in{' '}
+                                    <time
+                                      dateTime={
+                                        provisionalLeader.leaderLatestDates[
+                                          index
+                                        ]
+                                      }
+                                    >
+                                      {formatDate(
+                                        provisionalLeader.leaderLatestDates[
+                                          index
+                                        ],
+                                      )}
+                                    </time>
+                                  </span>
+                                </li>
+                              ),
+                            )}
+                          </ul>
+                          <p className="mt-3 text-sm leading-6 text-slate-700">
+                            {provisionalLeader.eligibleParticipantCount} of{' '}
+                            {provisionalLeader.activeParticipantCount} active
+                            members have both comparison check-ins. Ties are
+                            shared.
+                          </p>
+                        </>
+                      ) : provisionalLeader?.state ===
+                        'no-eligible-candidates' ? (
+                        <p className="mt-4 text-sm leading-6 text-slate-700">
+                          {provisionalLeader.eligibleParticipantCount === 1
+                            ? 'Only one member has both eligible shared weigh-ins. '
+                            : 'No member has both eligible shared weigh-ins yet. '}
+                          At least two members need an actual weigh-in shared
+                          with this group on Sunday{' '}
+                          <time dateTime={previousSunday}>
+                            {formatDate(previousSunday)}
+                          </time>{' '}
+                          and another during this week.
+                        </p>
+                      ) : (
+                        <p className="mt-4 text-sm leading-6 text-slate-700">
+                          {provisionalLeader?.activeParticipantCount === 0
+                            ? 'No active members are available for a provisional result.'
+                            : 'At least two active members are needed for a provisional group result.'}
+                        </p>
+                      )}
+                    </section>
 
                     <section
                       aria-labelledby="weekly-winners-heading"
@@ -2453,31 +2378,16 @@ export function GroupDashboardPage() {
                         className="mt-2 text-xl font-bold text-slate-950"
                         id="weekly-winners-heading"
                       >
-                        Weekly result
+                        {weeklyResultHeading}
                       </h2>
                       <p className="mt-2 text-sm text-slate-600">
-                        Based on the actual Sunday weigh-in and the available
-                        shared baseline:{' '}
-                        <time dateTime={displayedPreviousSunday}>
-                          {formatDate(
-                            displayedPreviousSunday ?? summary.previousSunday,
-                          )}
-                        </time>{' '}
-                        to{' '}
-                        <time dateTime={displayedCurrentSunday}>
-                          {formatDate(
-                            displayedCurrentSunday ?? summary.currentSunday,
-                          )}
-                        </time>
-                        .
+                        {formatGroupWeekRange(previousSunday)}
                       </p>
-                      {weeklyAnnouncement && !hasManagedWeeklyResult ? (
-                        <p aria-live="polite" className="sr-only" role="status">
-                          {weeklyAnnouncement}
-                        </p>
-                      ) : null}
-                      <p className="mt-4 text-sm font-semibold text-slate-900">
-                        {weeklyResultHeading}
+                      <p className="mt-2 text-sm text-slate-600">
+                        Sunday check-in:{' '}
+                        <time dateTime={previousSunday}>
+                          {formatDate(previousSunday)}
+                        </time>
                       </p>
                       <p className="mt-2 text-sm leading-6 text-slate-700">
                         {weeklyResultMessage}
@@ -2528,6 +2438,9 @@ export function GroupDashboardPage() {
                     >
                       <div className="group-checkin-summary min-w-0">
                         <span className="group-checkin-kicker">This week</span>
+                        <p className="group-checkin-status text-sm text-slate-700">
+                          {currentWeekRange}
+                        </p>
                         <h2
                           className="font-semibold text-slate-950"
                           id="weekly-check-in-heading"
@@ -2537,7 +2450,7 @@ export function GroupDashboardPage() {
                         <p className="group-checkin-status text-sm text-slate-700">
                           {!checkInSundayIsToday ? (
                             <>
-                              Opens{' '}
+                              Sunday check-in opens{' '}
                               <time dateTime={checkInSunday}>
                                 {formatDate(checkInSunday)}
                               </time>
@@ -2554,7 +2467,7 @@ export function GroupDashboardPage() {
                             checkInResult?.state === 'finalized' ? (
                             'Finalized and locked'
                           ) : checkInResultAvailable ? (
-                            'Check-in open'
+                            'Sunday check-in open'
                           ) : (
                             'Status unavailable'
                           )}
@@ -2620,6 +2533,11 @@ export function GroupDashboardPage() {
                           <path d="M7.5 3.5v3M16.5 3.5v3M3.5 9h17" />
                         </svg>
                         <span>
+                          {checkInSundayIsToday ? (
+                            <time dateTime={checkInSunday}>
+                              {formatDate(checkInSunday)}
+                            </time>
+                          ) : null}
                           <strong>
                             {checkInResultAvailable &&
                             checkInSundayIsToday &&
@@ -2627,9 +2545,6 @@ export function GroupDashboardPage() {
                               ? 'Locked Sunday at 20:00'
                               : 'Locks Sunday at 20:00'}
                           </strong>
-                          <span className="group-checkin-muted">
-                            Romanian time
-                          </span>
                         </span>
                       </div>
                       {checkInSundayIsToday &&
@@ -2679,6 +2594,7 @@ export function GroupDashboardPage() {
                       {showOverviewRecordAction ? (
                         <div className="group-checkin-action shrink-0 [&_button]:min-h-11">
                           <StandaloneRecordWeightAction
+                            groupId={selectedChallengeId || undefined}
                             onRecorded={() =>
                               setReloadKey((value) => value + 1)
                             }
@@ -2806,19 +2722,16 @@ export function GroupDashboardPage() {
           </dl>
           <div
             role="group"
-            className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-sm"
-            aria-label="This week’s winners"
+            className="group-overview-weekly-result flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-sm"
+            aria-label={weeklyResultHeading}
           >
-            <span className="font-semibold">This week’s winners</span>
+            <span className="font-semibold">{weeklyResultHeading}</span>
             <span className="text-ink-muted">
-              {hasManagedWeeklyResult
-                ? weeklyResultDisplay?.winnerCount === 0
-                  ? 'No result yet'
-                  : weeklyWinnerNames.join(', ')
-                : weeklyCelebration?.state === 'no-eligible-candidates'
-                  ? 'No result yet'
-                  : weeklyCelebration?.winnerNames.join(', ') ||
-                    'No result yet'}
+              {weeklyWinnerEntries.length
+                ? weeklyWinnerEntries
+                    .map(({ displayName }) => displayName)
+                    .join(', ')
+                : weeklyResultMessage}
             </span>
           </div>
         </section>

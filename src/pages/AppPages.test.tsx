@@ -1614,7 +1614,9 @@ describe('GroupDashboardPage', () => {
     ).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Weekly results' }))
     expect(
-      await screen.findByRole('heading', { name: 'Weekly result' }),
+      await screen.findByRole('heading', {
+        name: /Last week’s (winner|result)/,
+      }),
     ).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'Autumn challenge',
@@ -1626,11 +1628,7 @@ describe('GroupDashboardPage', () => {
       screen.queryByRole('link', { name: /Personal ·/ }),
     ).not.toBeInTheDocument()
     expect(screen.queryByText('48.5%')).not.toBeInTheDocument()
-    expect(
-      await screen.findByText(
-        'Final shared weekly winners — 2 of 3 members recorded',
-      ),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('Last week’s winners')).toBeInTheDocument()
     const winnerList = screen.getByRole('list', { name: 'Weekly winners' })
     const winnerItems = within(winnerList).getAllByRole('listitem')
     expect(
@@ -1665,7 +1663,7 @@ describe('GroupDashboardPage', () => {
     expect(screen.getAllByText('Ava')).toHaveLength(3)
     expect(screen.getAllByText('Ben')).toHaveLength(1)
     expect(
-      screen.queryByRole('heading', { name: 'Provisional leader' }),
+      screen.queryByText('Shared provisional leaders'),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByText('Shared provisional leaders'),
@@ -1726,15 +1724,13 @@ describe('GroupDashboardPage', () => {
     )
     expect(await screen.findByText('Casey')).toBeInTheDocument()
     const finalizedWeeklyResult = screen.getByRole('region', {
-      name: 'Weekly result',
+      name: /Last week’s (winner|result)/,
     })
-    expect(finalizedWeeklyResult).toHaveTextContent(
-      'Final shared weekly winners',
-    )
+    expect(finalizedWeeklyResult).toHaveTextContent('Last week’s winners')
     expect(within(finalizedWeeklyResult).getAllByText('Ava')).toHaveLength(2)
     expect(finalizedWeeklyResult).not.toHaveTextContent('Casey')
     expect(
-      screen.queryByRole('region', { name: 'Provisional leader' }),
+      screen.queryByText('Shared provisional leaders'),
     ).not.toBeInTheDocument()
     expect(screen.queryByText('Weekly result updated: Casey.')).toBeNull()
 
@@ -1750,7 +1746,7 @@ describe('GroupDashboardPage', () => {
 
   it('shows the next week provisional leader after the previous week locks', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    vi.setSystemTime(new Date('2026-11-22T18:30:00.000Z'))
+    vi.setSystemTime(new Date('2026-12-06T17:58:00.000Z'))
     const requestedProvisionalDates: string[] = []
     const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
@@ -1784,7 +1780,7 @@ describe('GroupDashboardPage', () => {
         return response([
           {
             result_state: 'finalized',
-            finalized_at: '2026-11-22T18:00:00.000Z',
+            finalized_at: '2026-12-06T18:00:00.000Z',
             active_participant_count: 3,
             recorded_participant_count: 3,
             eligible_participant_count: 2,
@@ -1810,14 +1806,20 @@ describe('GroupDashboardPage', () => {
       '/group?challenge=challenge-1&tab=weekly-results',
     )
 
-    expect(await screen.findByText('Final weekly winner')).toBeInTheDocument()
-    await waitFor(() =>
-      expect(
-        screen.queryByText('Shared provisional leaders'),
-      ).not.toBeInTheDocument(),
-    )
+    expect(
+      await screen.findByText('Shared provisional leaders'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('30 Nov–7 Dec 2026')).toBeInTheDocument()
+    vi.setSystemTime(new Date('2026-12-06T18:00:00.000Z'))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000)
+    })
+    expect(
+      screen.queryByText('Shared provisional leaders'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText(/The Sunday cutoff has passed/)).toBeInTheDocument()
 
-    vi.setSystemTime(new Date('2026-11-23T12:00:00.000Z'))
+    vi.setSystemTime(new Date('2026-12-06T22:00:00.000Z'))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000)
     })
@@ -1825,13 +1827,24 @@ describe('GroupDashboardPage', () => {
     expect(
       await screen.findByText('Shared provisional leaders'),
     ).toBeInTheDocument()
-    expect(requestedProvisionalDates).toEqual(['2026-11-22', '2026-11-23'])
+    expect(screen.getByText('7–14 Dec 2026')).toBeInTheDocument()
     expect(
-      screen.getByRole('region', { name: 'Weekly result' }),
+      screen.getByText('Comparing check-ins since Sunday', { exact: false }),
+    ).toHaveTextContent('Dec 6, 2026')
+    fireEvent.click(screen.getByRole('link', { name: 'Overview' }))
+    const checkIn = screen.getByRole('region', { name: 'This week’s check-in' })
+    expect(checkIn).toHaveTextContent('7–14 Dec 2026')
+    expect(checkIn).toHaveTextContent('Sunday check-in opens Dec 13, 2026')
+    fireEvent.click(screen.getByRole('link', { name: 'Weekly results' }))
+    expect(requestedProvisionalDates).toEqual(['2026-12-06', '2026-12-07'])
+    expect(
+      screen.getByRole('region', { name: /Last week’s (winner|result)/ }),
     ).toHaveTextContent('Finalized')
   })
 
-  it('hides provisional leaders when authoritative weekly status fails', async () => {
+  it('keeps live leaders independent of last week’s unavailable result', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-12-07T08:00:00Z'))
     let finishStatusRequest: (result: Response) => void = () => undefined
     const pendingStatusRequest = new Promise<Response>((resolve) => {
       finishStatusRequest = resolve
@@ -1874,18 +1887,18 @@ describe('GroupDashboardPage', () => {
     )
 
     expect(
-      await screen.findByText('Checking the weekly result.'),
+      await screen.findByText('Checking last week’s result…'),
     ).toBeInTheDocument()
     expect(
-      screen.queryByText('Shared provisional leaders'),
-    ).not.toBeInTheDocument()
+      await screen.findByText('Shared provisional leaders'),
+    ).toBeInTheDocument()
     finishStatusRequest(response({ message: 'Weekly status unavailable' }, 500))
     expect(
-      await screen.findByText('Weekly result status unavailable'),
+      await screen.findByText('Last week’s finalized result is unavailable.'),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('region', { name: 'Weekly result' }),
-    ).toHaveTextContent('status is unavailable')
+      screen.getByRole('region', { name: /Last week’s (winner|result)/ }),
+    ).toHaveTextContent('finalized result is unavailable')
   })
 
   it('loads selected-group summaries for an owner who is not enrolled', async () => {
@@ -1927,7 +1940,7 @@ describe('GroupDashboardPage', () => {
     expect(await screen.findByText('40%')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Weekly results' }))
     expect(
-      screen.getByRole('region', { name: 'Weekly result' }),
+      screen.getByRole('region', { name: /Last week’s (winner|result)/ }),
     ).toBeInTheDocument()
     expect(
       fetchMock.mock.calls.some(([url]) =>
@@ -1980,7 +1993,8 @@ describe('GroupDashboardPage', () => {
         provisionalLeaderResponse({
           activeParticipantCount: 2,
           eligibleParticipantCount: 1,
-          leaderNames: ['Owner'],
+          leaderNames: [],
+          state: 'no-eligible-candidates',
         }),
       )
     fetchMock.mockImplementation((input: RequestInfo | URL) =>
@@ -2011,7 +2025,11 @@ describe('GroupDashboardPage', () => {
 
     expect(await screen.findByText('35%')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Weekly results' }))
-    await waitFor(() => expect(screen.getAllByText('Owner')).toHaveLength(2))
+    expect(
+      await screen.findByText(
+        /Only one member has both eligible shared weigh-ins/,
+      ),
+    ).toBeInTheDocument()
     expect(
       screen.queryByText(/Shared progress is unavailable for this challenge/),
     ).not.toBeInTheDocument()
@@ -2093,7 +2111,7 @@ describe('GroupDashboardPage', () => {
       ),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('region', { name: 'Weekly result' }),
+      screen.queryByRole('region', { name: /Last week’s (winner|result)/ }),
     ).not.toBeInTheDocument()
     expect(screen.queryByText('Ava')).not.toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -2227,7 +2245,8 @@ describe('GroupDashboardPage', () => {
     )
     expect(screen.queryByText('45.1%')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Weekly results' }))
-    expect(screen.queryByText('Jamie')).not.toBeInTheDocument()
+    expect(await screen.findByText('Jamie')).toBeInTheDocument()
+    expect(screen.queryByText('Ava')).not.toBeInTheDocument()
     expect(
       fetchMock.mock.calls
         .filter(([url]) =>
@@ -2246,7 +2265,8 @@ describe('GroupDashboardPage', () => {
     expect(await screen.findByText('64.3%')).toBeInTheDocument()
     expect(screen.queryByText('61.2%')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Weekly results' }))
-    expect(screen.queryByText('Jo')).not.toBeInTheDocument()
+    expect(await screen.findByText('Jo')).toBeInTheDocument()
+    expect(screen.queryByText('Jamie')).not.toBeInTheDocument()
 
     const groupRequests = fetchMock.mock.calls.filter(([url]) =>
       String(url).includes('/rpc/get_group_progress_summary'),
@@ -2320,12 +2340,12 @@ describe('GroupDashboardPage', () => {
       String(input).includes('/rpc/get_group_weekly_result_display')
         ? response([
             {
-              result_state: 'disabled',
+              result_state: 'finalized',
               finalized_at: null,
               active_participant_count: 0,
-              recorded_participant_count: 0,
+              recorded_participant_count: 1,
               eligible_participant_count: 0,
-              result_outcome: 'no_eligible_candidates',
+              result_outcome: 'sole_eligible',
               sole_participant_name: null,
               winner_count: 0,
               winner_details: [],
@@ -2352,7 +2372,7 @@ describe('GroupDashboardPage', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Weekly results' }))
     expect(
       await screen.findByText(
-        'No weekly result is available until participants record both Sunday weigh-ins.',
+        'Only one member recorded a Sunday weigh-in. No award was given.',
       ),
     ).toBeInTheDocument()
     expect(

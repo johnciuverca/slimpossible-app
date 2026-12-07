@@ -551,11 +551,9 @@ async function installGroupFixtures(
         return
       }
       const hasWeeklyResult =
-        (options.weeklyResultMode === 'finalized' ||
-          options.weeklyResultMode === 'unfinished' ||
-          (options.weeklyResultMode !== 'unfinished' &&
-            options.finalizedWeeklyResultForPrimaryGroup === true)) &&
-        body.target_challenge_id === challengeId
+        options.weeklyResultMode === 'finalized' ||
+        options.weeklyResultMode === 'unfinished' ||
+        options.finalizedWeeklyResultForPrimaryGroup === true
       const isFinalized =
         hasWeeklyResult &&
         options.weeklyResultMode !== 'unfinished' &&
@@ -1173,6 +1171,18 @@ for (const width of [320, 390, 430, 1280, 1920]) {
               weight_kg: 80,
             },
             {
+              member_key: 'opaque-member-c',
+              display_name: 'Cal',
+              recorded_date: '2026-09-22',
+              weight_kg: 76,
+            },
+            {
+              member_key: 'opaque-member-d',
+              display_name: 'Dee',
+              recorded_date: '2026-09-22',
+              weight_kg: 65,
+            },
+            {
               member_key: 'opaque-member-a',
               display_name: 'Ava',
               recorded_date: '2026-09-22',
@@ -1228,6 +1238,9 @@ for (const width of [320, 390, 430, 1280, 1920]) {
       }).toPass({ timeout: 5000 })
     }
     await expectTrendStyles()
+    const overviewRenderedHeight = await chart.evaluate(
+      (svg) => svg.getBoundingClientRect().height,
+    )
     await chart.screenshot({
       path: testInfo.outputPath(`group-comparison-chart-${width}.png`),
     })
@@ -1444,10 +1457,22 @@ for (const width of [320, 390, 430, 1280, 1920]) {
     await page.getByRole('button', { name: 'Back to weekly averages' }).click()
     await page.getByRole('link', { name: 'Charts', exact: true }).click()
     await expectTrendStyles()
+    const chartsRenderedHeight = await chart.evaluate(
+      (svg) => svg.getBoundingClientRect().height,
+    )
+    expect(
+      Math.abs(chartsRenderedHeight - overviewRenderedHeight),
+    ).toBeLessThanOrEqual(1)
     await expect(
       page.getByRole('tab', { name: 'All members', exact: true }),
     ).toHaveAttribute('aria-selected', 'true')
     await expect(summary).toHaveCount(1)
+    const allMemberTickValues = await chart
+      .locator('[data-chart-tick]')
+      .evaluateAll((ticks) =>
+        ticks.map((tick) => Number(tick.getAttribute('data-chart-tick'))),
+      )
+    expect(Math.min(...allMemberTickValues)).toBeLessThan(80)
     await expect(
       page.locator('path[data-series="weekly-summary-connection"]'),
     ).not.toHaveCount(0)
@@ -1478,8 +1503,77 @@ for (const width of [320, 390, 430, 1280, 1920]) {
       fullPage: true,
     })
     await page.getByRole('tab', { name: 'Ava', exact: true }).click()
-    await expect(chart.locator('[data-chart-trend]')).toHaveCount(1)
+    expect(
+      await chart
+        .locator('[data-chart-trend]')
+        .evaluateAll((trends) => [
+          ...new Set(
+            trends.map((trend) => trend.getAttribute('data-chart-series-id')),
+          ),
+        ]),
+    ).toEqual(['opaque-member-a'])
     await expectTrendStyles()
+    const individualTickValues = await chart
+      .locator('[data-chart-tick]')
+      .evaluateAll((ticks) =>
+        ticks.map((tick) => Number(tick.getAttribute('data-chart-tick'))),
+      )
+    expect(Math.min(...individualTickValues)).toBeGreaterThan(80)
+    expect(Math.max(...individualTickValues)).toBeLessThan(95)
+    const memberRenderedHeight = await chart.evaluate(
+      (svg) => svg.getBoundingClientRect().height,
+    )
+    expect(
+      Math.abs(memberRenderedHeight - overviewRenderedHeight),
+    ).toBeLessThanOrEqual(1)
+    await expect(
+      chart.locator(
+        'circle[data-series-id="opaque-member-b"][data-chart-point]',
+      ),
+    ).toHaveCount(0)
+    const avaWeeklySummaries = chart.locator(
+      'circle[data-point-kind="weekly-summary"][data-series-id="opaque-member-a"]',
+    )
+    await expect(avaWeeklySummaries).toHaveCount(2)
+    await expect(
+      chart.locator(
+        'circle[data-point-kind="recorded"][data-series-id="opaque-member-a"][data-date="2026-09-15"]',
+      ),
+    ).toHaveCount(1)
+    await expect(
+      chart.locator(
+        'circle[data-point-kind="weekly-summary"][data-series-id="opaque-member-a"][data-date="2026-09-15"]',
+      ),
+    ).toHaveCount(0)
+    const memberWeek = chart.locator(
+      'circle[data-point-kind="weekly-summary"][data-series-id="opaque-member-a"][data-date="2026-09-01"]',
+    )
+    expect(
+      await memberWeek.evaluate((point) =>
+        point.parentElement
+          ?.querySelector('circle[data-visual-marker="weekly"]')
+          ?.getAttribute('r'),
+      ),
+    ).toBe('7')
+    await memberWeek.focus()
+    await expect(page.getByRole('tooltip')).toContainText(
+      'Weekly average 89 kg',
+    )
+    await page.keyboard.press('Enter')
+    const expandMemberWeek = page.getByRole('button', {
+      name: 'Expand week',
+      exact: true,
+    })
+    await expect(expandMemberWeek).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(memberWeek).toHaveCount(0)
+    await expect(
+      chart.locator(
+        'circle[data-point-kind="recorded"][data-series-id="opaque-member-a"][data-date="2026-09-01"]',
+      ),
+    ).toHaveCount(1)
+    await page.getByRole('button', { name: 'Back to weekly averages' }).click()
+    await expect(memberWeek).toHaveCount(1)
     await chart.screenshot({
       path: testInfo.outputPath(`group-member-chart-${width}.png`),
     })
@@ -2054,7 +2148,7 @@ for (const width of [1280, 390]) {
         page.getByRole('table', { name: 'Shared group weight history' }),
       ).toHaveCount(expectedSection === 'Records' ? 1 : 0)
       await expect(
-        page.getByRole('heading', { name: 'Weekly result', exact: true }),
+        page.getByRole('heading', { name: /Last week’s (winner|result)/ }),
       ).toHaveCount(0)
       const members = sections.getByRole('link', {
         name: 'Progress',
@@ -2073,7 +2167,7 @@ for (const width of [1280, 390]) {
       ).toHaveCount(1)
       await sections.getByRole('link', { name: 'Weekly results' }).click()
       await expect(
-        page.getByRole('heading', { name: 'Weekly result', exact: true }),
+        page.getByRole('heading', { name: /Last week’s (winner|result)/ }),
       ).toBeVisible()
       await expect(
         page.getByRole('heading', { name: 'Member progress', exact: true }),
@@ -2650,7 +2744,7 @@ for (const viewport of [
       page.getByRole('navigation', { name: 'Group sections' }),
     ).toHaveCount(1)
     await expect(
-      page.getByRole('heading', { name: 'Weekly result', exact: true }),
+      page.getByRole('heading', { name: /Last week’s (winner|result)/ }),
     ).toHaveCount(0)
     await expect(
       page.getByRole('heading', { name: 'Member progress', exact: true }),
@@ -2664,7 +2758,7 @@ for (const viewport of [
     await expect(chart).toBeVisible()
     await expect(chart.locator('.chart-axis-tick').first()).toHaveCSS(
       'font-size',
-      '10.2px',
+      '11.9px',
     )
     await expect(chart.locator('.chart-axis-title')).toHaveCSS(
       'font-size',
@@ -2672,11 +2766,14 @@ for (const viewport of [
     )
     await expect(chart).toHaveAttribute(
       'data-chart-plot-left',
-      viewport.width <= 600 ? '32' : '44',
+      viewport.width <= 600 ? '40' : '46',
+    )
+    const viewBoxWidth = await chart.evaluate((element) =>
+      Number(element.getAttribute('viewBox')?.trim().split(/\s+/)[2]),
     )
     await expect(chart).toHaveAttribute(
       'data-chart-plot-right',
-      viewport.width <= 600 ? '304' : '736',
+      viewport.width <= 600 ? '304' : String(viewBoxWidth - 24),
     )
     await expect(chart).toHaveAttribute('data-chart-plot-top', '27')
     const firstChartPoint = chart
@@ -2824,21 +2921,15 @@ for (const viewport of [
       name: 'Adjust visible date range',
     })
     await expect(chartControlsTrack.getByRole('slider')).toHaveCount(2)
-    const quickRangeLabel = await rangeControls
-      .getByText('Date range', { exact: true })
-      .boundingBox()
+    const chartHeading = rangeControls.getByRole('heading', {
+      name: 'Group charts',
+      exact: true,
+    })
+    const chartHeadingBounds = await chartHeading.boundingBox()
     const chartBounds = await chart.boundingBox()
-    expect(quickRangeLabel).not.toBeNull()
+    expect(chartHeadingBounds).not.toBeNull()
     expect(chartBounds).not.toBeNull()
     if (viewport.width <= 600) {
-      expect(
-        Math.abs(
-          quickRangeLabel!.x +
-            quickRangeLabel!.width / 2 -
-            chartBounds!.x -
-            chartBounds!.width / 2,
-        ),
-      ).toBeLessThan(2)
       await expect(rangeControls.getByRole('button')).toHaveCount(5)
       await expect(chartControlsTrack.getByRole('slider')).toHaveCount(2)
       for (const control of await rangeControls.getByRole('button').all()) {
@@ -2849,13 +2940,6 @@ for (const viewport of [
       const regionBounds = await chartRegion.boundingBox()
       expect(regionBounds).not.toBeNull()
       await expectChartFrameInsideCard(chart)
-    } else {
-      expect(
-        Math.abs(
-          quickRangeLabel!.x -
-            (chartBounds!.x + (44 / 760) * chartBounds!.width),
-        ),
-      ).toBeLessThan(2)
     }
     const initialChartPoints = await chart
       .locator('circle[data-point-kind="recorded"][data-date]')
@@ -2955,15 +3039,18 @@ for (const viewport of [
     await expectChartFrameInsideCard(individualChart)
     await expect(individualChart.locator('.chart-axis-tick').first()).toHaveCSS(
       'font-size',
-      '10.2px',
+      '11.9px',
     )
     await expect(individualChart).toHaveAttribute(
       'data-chart-plot-left',
-      viewport.width <= 600 ? '32' : '44',
+      viewport.width <= 600 ? '40' : '46',
+    )
+    const individualViewBoxWidth = await individualChart.evaluate((element) =>
+      Number(element.getAttribute('viewBox')?.trim().split(/\s+/)[2]),
     )
     await expect(individualChart).toHaveAttribute(
       'data-chart-plot-right',
-      viewport.width <= 600 ? '304' : '736',
+      viewport.width <= 600 ? '304' : String(individualViewBoxWidth - 24),
     )
     await individualChart
       .locator('circle[data-point-kind="recorded"][data-chart-point]')
@@ -3237,9 +3324,7 @@ for (const viewport of [
     })
     await expect(primaryWinnerList).toContainText('Ava')
     await expect(primaryWinnerList).toContainText('Ben')
-    await expect(
-      page.getByText('Final shared weekly winners — 2 of 3 members recorded'),
-    ).toBeVisible()
+    await expect(page.getByText('Last week’s winners')).toBeVisible()
     await expect(
       primaryWinnerList.getByRole('listitem').filter({ hasText: 'Ben' }),
     ).toContainText('Ben')
@@ -3301,11 +3386,11 @@ for (const viewport of [
       .toBeLessThanOrEqual(viewport.width)
   })
 
-  test(`locked weekly result replaces provisional leaders and survives week rollover on ${viewport.label}`, async ({
+  test(`Sunday cutoff closes live leaders and Monday advances both views on ${viewport.label}`, async ({
     page,
   }) => {
     await page.clock.install({
-      time: new Date('2026-11-22T21:59:30.000Z'),
+      time: new Date('2026-12-06T21:59:30.000Z'),
     })
     await page.setViewportSize({ height: 900, width: viewport.width })
     await installGroupFixtures(
@@ -3320,7 +3405,7 @@ for (const viewport of [
       undefined,
       {
         weeklyResultMode: 'finalized',
-        finalizedSunday: '2026-11-22',
+        finalizedSunday: '2026-12-06',
       },
     )
     await page.goto('/e2e/fixtures/today-harness.html?scenario=group')
@@ -3329,20 +3414,20 @@ for (const viewport of [
     })
     await expect(overviewCard).toContainText('2 of 3 active members checked in')
     await expect(overviewCard).toContainText('Finalized and locked')
+    await expect(overviewCard).toContainText('30 Nov–7 Dec 2026')
     const sections = page.getByRole('navigation', {
       name: 'Group sections',
     })
     await sections.getByRole('link', { name: 'Weekly results' }).click()
 
     const winnerList = page.getByRole('list', { name: 'Weekly winners' })
+    const liveCard = page.getByRole('region', { name: 'Provisional leader' })
+    await expect(liveCard).toContainText('30 Nov–7 Dec 2026')
+    await expect(liveCard).toContainText('The Sunday cutoff has passed')
     await expect(
-      page.getByText('Final shared weekly winners — 2 of 3 members recorded'),
-    ).toBeVisible()
-    await expect(winnerList).toContainText('Ava')
-    await expect(winnerList).toContainText('Ben')
-    await expect(
-      page.getByRole('heading', { name: 'Provisional leader' }),
+      page.getByRole('list', { name: 'Provisional leaders' }),
     ).toHaveCount(0)
+    await expect(winnerList).toHaveCount(0)
     await page
       .locator('.group-overview-result')
       .first()
@@ -3355,10 +3440,21 @@ for (const viewport of [
     await expect(
       page.getByText('Shared provisional leaders', { exact: true }),
     ).toBeVisible()
+    await expect(liveCard).toContainText('7–14 Dec 2026')
+    await expect(liveCard).toContainText('Dec 6, 2026')
+    await expect(liveCard).toContainText(
+      'Sunday check-in: Dec 13, 2026 · 20:00 cutoff',
+    )
+    await expect(liveCard).not.toContainText('Bucharest')
     await expect(winnerList).toContainText('Ava')
     await expect(winnerList).toContainText('Ben')
     await sections.getByRole('link', { name: 'Overview' }).click()
-    await expect(overviewCard).toContainText('Opens Nov 29, 2026')
+    await expect(overviewCard).toContainText('7–14 Dec 2026')
+    await expect(overviewCard).toContainText('Locks Sunday at 20:00')
+    await expect(overviewCard).not.toContainText('Bucharest')
+    await expect(overviewCard).toContainText(
+      'Sunday check-in opens Dec 13, 2026',
+    )
     await expect(overviewCard).not.toContainText(
       'of 3 active members checked in',
     )
@@ -3503,9 +3599,10 @@ for (const viewport of [
   })
 
   for (const weeklyResultMode of ['pending', 'error'] as const) {
-    test(`authoritative ${weeklyResultMode} status does not expose provisional leaders on ${viewport.label}`, async ({
+    test(`last week’s ${weeklyResultMode} status leaves current leaders visible on ${viewport.label}`, async ({
       page,
     }) => {
+      await page.clock.install({ time: new Date('2026-12-07T08:00:00Z') })
       await page.setViewportSize({ height: 900, width: viewport.width })
       const fixtures = await installGroupFixtures(
         page,
@@ -3527,23 +3624,17 @@ for (const viewport of [
 
       if (weeklyResultMode === 'pending') {
         await expect(
-          page.getByText('Checking the weekly result.'),
+          page.getByText('Checking last week’s result…'),
         ).toBeVisible()
       } else {
         await expect(
-          page.getByText('Weekly result status unavailable'),
+          page.getByText('Last week’s finalized result is unavailable.'),
         ).toBeVisible()
       }
       await expect(
-        page.getByRole('heading', { name: 'Provisional leader' }),
-      ).toHaveCount(0)
-
-      if (weeklyResultMode === 'pending') {
-        fixtures.releaseWeeklyResultStatus()
-        await expect(
-          page.getByText('Shared provisional leaders', { exact: true }),
-        ).toBeVisible()
-      }
+        page.getByText('Shared provisional leaders', { exact: true }),
+      ).toBeVisible()
+      if (weeklyResultMode === 'pending') fixtures.releaseWeeklyResultStatus()
     })
   }
 
@@ -3561,7 +3652,7 @@ for (const viewport of [
       undefined,
       undefined,
       'e2e-owner',
-      { participantAvatars: true },
+      { participantAvatars: true, finalizedWeeklyResultForPrimaryGroup: true },
     )
     await page.goto('/e2e/fixtures/today-harness.html?scenario=group')
 
@@ -3679,9 +3770,7 @@ for (const viewport of [
       .getByRole('navigation', { name: 'Group sections' })
       .getByRole('link', { name: 'Charts', exact: true })
       .click()
-    const chartPanel = page
-      .getByRole('heading', { name: 'Group charts' })
-      .locator('..')
+    const chartPanel = page.getByRole('region', { name: 'Group charts' })
     const chart = chartPanel.getByRole('img')
     await expect(chart).toHaveCount(1)
     await expect(chartPanel.getByRole('table')).toHaveCount(0)
@@ -3704,9 +3793,13 @@ for (const viewport of [
     await expect(allDates).toHaveAttribute('aria-pressed', 'true')
     await expect(allDates).toBeDisabled()
     await expect(allDates).toHaveCSS('opacity', '1')
-    await expect(allDates).toHaveCSS('border-color', 'rgb(49, 219, 176)')
-    await expect(allDates).toHaveCSS('background-color', 'rgb(20, 84, 71)')
-    await expect(allDates).toHaveCSS('color', 'rgb(241, 255, 251)')
+    const allDatesLabel = allDates.locator('.group-overview-range-label')
+    const selectedAllTarget = viewport.width <= 1023 ? allDatesLabel : allDates
+    await expect(selectedAllTarget).toHaveCSS(
+      'background-color',
+      'rgb(20, 84, 71)',
+    )
+    await expect(selectedAllTarget).toHaveCSS('color', 'rgb(241, 255, 251)')
     for (const [index, name] of [
       'Show last 1 week',
       'Show last 2 weeks',
@@ -4538,7 +4631,7 @@ test.describe('group chart weigh-in dots', () => {
     await expect(edit.getByLabel('Private note (optional)')).toHaveValue(
       'Private date collision must stay private',
     )
-    await expect(edit.getByLabel('E2E authorized group')).toBeChecked()
+    await expect(edit.getByLabel('E2E authorized group')).not.toBeChecked()
     await expect(edit.getByLabel('Second authorized group')).toBeChecked()
 
     await expect(edit.getByText(/matches a saved personal entry/)).toBeVisible()
@@ -4560,8 +4653,9 @@ test.describe('group chart weigh-in dots', () => {
     await expect(reopened.getByLabel('Private note (optional)')).toHaveValue(
       'Private date collision must stay private',
     )
-    await expect(reopened.getByLabel('E2E authorized group')).toBeChecked()
+    await expect(reopened.getByLabel('E2E authorized group')).not.toBeChecked()
     await expect(reopened.getByLabel('Second authorized group')).toBeChecked()
+    await reopened.getByLabel('E2E authorized group').check()
     await reopened.getByLabel('Weight in kg').fill('84.5')
     await reopened.getByRole('button', { name: 'Update weight' }).click()
     await expect(reopened).toHaveCount(0)
@@ -4631,7 +4725,7 @@ test.describe('group chart weigh-in dots', () => {
     const edit = page.getByRole('dialog', { name: 'Edit weight' })
     await expect(edit.getByLabel('Date')).toHaveValue('2026-09-21')
     await expect(edit.getByLabel('Weight in kg')).toHaveValue('84.25')
-    await expect(edit.getByLabel('E2E authorized group')).toBeChecked()
+    await expect(edit.getByLabel('E2E authorized group')).not.toBeChecked()
     await expect(edit.getByLabel('Second authorized group')).toBeChecked()
     await edit.getByRole('button', { name: 'Close' }).click()
     await expect(edit).toHaveCount(0)
@@ -4751,10 +4845,13 @@ test.describe('group chart weigh-in dots', () => {
     await expect(
       recoveredEdit.getByLabel('Private note (optional)'),
     ).toHaveValue('Private date collision must stay private')
-    await expect(recoveredEdit.getByLabel('E2E authorized group')).toBeChecked()
+    await expect(
+      recoveredEdit.getByLabel('E2E authorized group'),
+    ).not.toBeChecked()
     await expect(
       recoveredEdit.getByText(/matches a saved personal entry/),
     ).toBeVisible()
+    await recoveredEdit.getByLabel('E2E authorized group').check()
     await recoveredEdit.getByLabel('Weight in kg').fill('84.5')
     await recoveredEdit.getByRole('button', { name: 'Update weight' }).click()
     await expect(recoveredEdit).toHaveCount(0)

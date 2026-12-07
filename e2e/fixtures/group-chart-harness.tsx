@@ -63,7 +63,14 @@ createRoot(document.getElementById('root')!).render(
         viewerId="synthetic-viewer"
         persistence={persistence}
         refreshVersion={0}
-        view={view === 'records' ? 'records' : 'combined'}
+        compactOverview={view === 'overview'}
+        view={
+          view === 'records'
+            ? 'records'
+            : view === 'charts'
+              ? 'charts'
+              : 'combined'
+        }
       />
     </section>
   </main>,

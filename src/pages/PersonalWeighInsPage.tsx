@@ -154,10 +154,15 @@ export function PersonalWeighInsPage() {
           isEligibleSharingGroup(challenge, userId, participantsResult.data),
         )
         setGroups(eligibleGroups)
-        setValues({
-          ...emptyForm,
-          sharedChallengeIds: defaultNewWeighInShares(eligibleGroups),
-        })
+        if (!draftChanged.current) {
+          setValues((current) => ({
+            ...current,
+            sharedChallengeIds: defaultNewWeighInShares(
+              eligibleGroups,
+              entriesResult.state === 'success' ? entriesResult.data : [],
+            ),
+          }))
+        }
       }
       setIsLoading(false)
     }
@@ -229,7 +234,7 @@ export function PersonalWeighInsPage() {
     setEstimateNotice('')
     setValues({
       ...emptyForm,
-      sharedChallengeIds: defaultNewWeighInShares(groups),
+      sharedChallengeIds: defaultNewWeighInShares(groups, entries),
     })
     setErrors({})
     setSubmitError('')
@@ -243,7 +248,7 @@ export function PersonalWeighInsPage() {
     setValues({
       date: estimate.date,
       note: '',
-      sharedChallengeIds: defaultNewWeighInShares(groups),
+      sharedChallengeIds: defaultNewWeighInShares(groups, entries),
       weightKg: String(estimate.weightKg),
     })
     setErrors({})
@@ -357,7 +362,10 @@ export function PersonalWeighInsPage() {
     setSharesWarning('')
     setValues({
       ...emptyForm,
-      sharedChallengeIds: defaultNewWeighInShares(groups),
+      sharedChallengeIds: defaultNewWeighInShares(
+        groups,
+        reloaded.state === 'success' ? reloaded.data : [],
+      ),
     })
     setErrors({})
     notifyPersonalWeightChange(userId)

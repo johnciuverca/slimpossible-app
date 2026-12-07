@@ -19,6 +19,11 @@ it('keeps a clipped one-date week daily in the Dashboard chart', () => {
   render(<PersonalProgressChart compactOlderHistory weighIns={weighIns} />)
   const chart = screen.getByRole('img', { name: /Personal weight history/ })
   expect(
+    screen.getByRole('status', {
+      name: 'Actual record change in selected chart range',
+    }),
+  ).toHaveTextContent('Personal weight history: −3 kg actual')
+  expect(
     chart.querySelectorAll('circle[data-point-kind="weekly-summary"]'),
   ).toHaveLength(1)
 
