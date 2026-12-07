@@ -2264,7 +2264,7 @@ export function GroupDashboardPage() {
                         <time dateTime={checkInSunday}>
                           {formatDate(checkInSunday)}
                         </time>
-                        {' · '}20:00 Bucharest cutoff
+                        {' · '}20:00 cutoff
                       </p>
                       <h2
                         className="mt-2 text-xl font-bold text-slate-950"
@@ -2545,9 +2545,6 @@ export function GroupDashboardPage() {
                               ? 'Locked Sunday at 20:00'
                               : 'Locks Sunday at 20:00'}
                           </strong>
-                          <span className="group-checkin-muted">
-                            Bucharest time
-                          </span>
                         </span>
                       </div>
                       {checkInSundayIsToday &&

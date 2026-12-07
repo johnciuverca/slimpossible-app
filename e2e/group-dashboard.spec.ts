@@ -3442,10 +3442,16 @@ for (const viewport of [
     ).toBeVisible()
     await expect(liveCard).toContainText('7–14 Dec 2026')
     await expect(liveCard).toContainText('Dec 6, 2026')
+    await expect(liveCard).toContainText(
+      'Sunday check-in: Dec 13, 2026 · 20:00 cutoff',
+    )
+    await expect(liveCard).not.toContainText('Bucharest')
     await expect(winnerList).toContainText('Ava')
     await expect(winnerList).toContainText('Ben')
     await sections.getByRole('link', { name: 'Overview' }).click()
     await expect(overviewCard).toContainText('7–14 Dec 2026')
+    await expect(overviewCard).toContainText('Locks Sunday at 20:00')
+    await expect(overviewCard).not.toContainText('Bucharest')
     await expect(overviewCard).toContainText(
       'Sunday check-in opens Dec 13, 2026',
     )
