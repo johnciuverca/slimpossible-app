@@ -220,6 +220,8 @@ declare
   sole_id constant uuid := '40400000-0000-4000-8000-000000000003';
   sole_eligible_id constant uuid := '40400000-0000-4000-8000-000000000004';
   test_id uuid;
+  live_row record;
+  historical_result jsonb;
 begin
   previous_sunday := target_sunday - 7;
   insert into public.challenges(
@@ -233,7 +235,7 @@ begin
       previous_sunday - 14, target_sunday + 14, 'active', 'group'),
     (sole_eligible_id, '00000000-0000-4000-8000-000000000001',
       '00000000-0000-4000-8000-000000000001', 'One eligible participant',
-      previous_sunday - 14, target_sunday + 14, 'active', 'group');
+      previous_sunday - 14, target_sunday, 'active', 'group');
   insert into public.participants(
     id, challenge_id, user_id, display_name, status,
     starting_weight_kg, target_weight_kg, joined_at
@@ -253,8 +255,15 @@ begin
     ('40400000-0000-4000-8000-000000000021', sole_id),
     ('40400000-0000-4000-8000-000000000022', sole_id),
     ('40400000-0000-4000-8000-000000000021', sole_eligible_id),
-    ('40400000-0000-4000-8000-000000000022', sole_eligible_id),
-    ('40400000-0000-4000-8000-000000000024', sole_eligible_id);
+    ('40400000-0000-4000-8000-000000000022', sole_eligible_id);
+
+  insert into public.group_weekly_results(
+    challenge_id, sunday, finalized_at, result_outcome,
+    active_participant_count, recorded_participant_count,
+    eligible_participant_count, winner_count, sole_participant_name
+  ) values (sole_eligible_id, previous_sunday, now() - interval '7 days',
+    'sole_eligible', 2, 1, 1, 0, 'Ava')
+  returning to_jsonb(group_weekly_results.*) into historical_result;
 
   insert into public.group_weekly_candidate_weeks(challenge_id, sunday)
   values (no_result_id, target_sunday - 21), (no_result_id, target_sunday - 14),
@@ -272,6 +281,12 @@ begin
     on conflict do nothing;
     perform public._group_weekly_ensure_snapshot(test_id, previous_sunday);
     perform public._group_weekly_ensure_snapshot(test_id, target_sunday);
+    if test_id = sole_eligible_id and not exists (
+      select 1 from public._group_weekly_snapshot_summary(test_id, target_sunday)
+      where outcome = 'winner' and winner_count = 1 and winner_names = array['Ava']
+    ) then
+      raise exception 'Sunday summary did not identify the one eligible recorder.';
+    end if;
     perform public._finalize_group_weekly_result_locked(test_id, target_sunday);
   end loop;
 
@@ -283,9 +298,31 @@ begin
   end if;
   if not exists (select 1 from public.group_weekly_results as result
     where result.challenge_id = sole_eligible_id and result.sunday = target_sunday
-      and result.result_outcome = 'sole_eligible' and result.eligible_participant_count = 1
-      and result.active_participant_count = 2 and result.winner_count = 0) then
-    raise exception 'A sole eligible candidate received a competitive award.';
+      and result.result_outcome = 'winner' and result.eligible_participant_count = 1
+      and result.active_participant_count = 2 and result.recorded_participant_count = 1
+      and result.winner_count = 1) then
+    raise exception 'One eligible candidate in a multi-member group did not receive the award.';
+  end if;
+  perform public._finalize_group_weekly_result_locked(sole_eligible_id, target_sunday);
+  perform public._finalize_group_weekly_result_locked(sole_eligible_id, previous_sunday);
+  if (select to_jsonb(result) from public.group_weekly_results as result
+      where result.challenge_id = sole_eligible_id and result.sunday = previous_sunday)
+      is distinct from historical_result then
+    raise exception 'A finalized historical no-award result changed.';
+  end if;
+
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', true);
+  select * into strict live_row from public.get_provisional_group_leader_summary(
+    sole_eligible_id, target_sunday);
+  if live_row.state <> 'leaders' or live_row.eligible_participant_count <> 1
+      or live_row.leader_names <> array['Ava'] then
+    raise exception 'Live ranking did not return the single eligible member: %', live_row;
+  end if;
+  if (select state from public.get_provisional_group_leader_summary(sole_id, target_sunday))
+      <> 'solo-challenge'
+    or (select state from public.get_provisional_group_leader_summary(no_result_id, target_sunday))
+      <> 'no-eligible-candidates' then
+    raise exception 'Live ranking changed its solo or zero eligible behavior.';
   end if;
 end;
 $$;
@@ -444,6 +481,24 @@ rollback;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false);
+do $$
+declare
+  group_id constant uuid := '40400000-0000-4000-8000-000000000004';
+  target_sunday date := (clock_timestamp() at time zone 'Europe/Bucharest')::date
+    - extract(dow from clock_timestamp() at time zone 'Europe/Bucharest')::integer - 14;
+begin
+  if (select winner_names from public.get_group_weekly_result_display(group_id, target_sunday))
+      is distinct from array['Ava']
+    or (select weekly_winner_count from public.get_group_progress_summary(group_id, target_sunday))
+      is distinct from 1::bigint
+    or (select win_count from public.get_group_weekly_win_counts(group_id) where display_name = 'Ava')
+      is distinct from 1::bigint
+    or (select win_count from public.get_group_weekly_win_counts(group_id) where display_name = 'Ben')
+      is distinct from 0::bigint then
+    raise exception 'Single-recorder award did not tally exactly one new win.';
+  end if;
+end;
+$$;
 select * from public.get_group_weekly_result_display(
   '40400000-0000-4000-8000-000000000001',
   (clock_timestamp() at time zone 'Europe/Bucharest')::date

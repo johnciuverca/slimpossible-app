@@ -2348,11 +2348,8 @@ export function GroupDashboardPage() {
                       ) : provisionalLeader?.state ===
                         'no-eligible-candidates' ? (
                         <p className="mt-4 text-sm leading-6 text-slate-700">
-                          {provisionalLeader.eligibleParticipantCount === 1
-                            ? 'Only one member has both eligible shared weigh-ins. '
-                            : 'No member has both eligible shared weigh-ins yet. '}
-                          At least two members need an actual weigh-in shared
-                          with this group on Sunday{' '}
+                          No provisional leader yet. To qualify, a member needs
+                          an actual weigh-in shared with this group on Sunday{' '}
                           <time dateTime={previousSunday}>
                             {formatDate(previousSunday)}
                           </time>{' '}

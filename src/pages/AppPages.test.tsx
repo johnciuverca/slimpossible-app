@@ -1949,7 +1949,9 @@ describe('GroupDashboardPage', () => {
     ).toBe(true)
   })
 
-  it('allows an owner who is an active challenge member', async () => {
+  it('shows a single qualifying member as provisional leader and finalized winner', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2026-12-07T08:00:00Z'))
     const currentSunday = mostRecentSunday()
     const previousSundayDate = new Date(`${currentSunday}T00:00:00.000Z`)
     previousSundayDate.setUTCDate(previousSundayDate.getUTCDate() - 7)
@@ -1993,24 +1995,28 @@ describe('GroupDashboardPage', () => {
         provisionalLeaderResponse({
           activeParticipantCount: 2,
           eligibleParticipantCount: 1,
-          leaderNames: [],
-          state: 'no-eligible-candidates',
+          leaderNames: ['Owner'],
         }),
       )
     fetchMock.mockImplementation((input: RequestInfo | URL) =>
       String(input).includes('/rpc/get_group_weekly_result_display')
         ? response([
             {
-              result_state: 'disabled',
-              finalized_at: null,
-              active_participant_count: 0,
-              recorded_participant_count: 0,
-              eligible_participant_count: 0,
-              result_outcome: 'no_eligible_candidates',
+              result_state: 'finalized',
+              finalized_at: '2026-12-06T18:00:00Z',
+              active_participant_count: 2,
+              recorded_participant_count: 1,
+              eligible_participant_count: 1,
+              result_outcome: 'winner',
               sole_participant_name: null,
-              winner_count: 0,
-              winner_details: [],
-              winner_names: [],
+              winner_count: 1,
+              winner_details: [
+                {
+                  member_key: '11111111111111111111111111111111',
+                  display_name: 'Owner',
+                },
+              ],
+              winner_names: ['Owner'],
             },
           ])
         : response([]),
@@ -2026,10 +2032,12 @@ describe('GroupDashboardPage', () => {
     expect(await screen.findByText('35%')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Weekly results' }))
     expect(
-      await screen.findByText(
-        /Only one member has both eligible shared weigh-ins/,
-      ),
-    ).toBeInTheDocument()
+      await screen.findByRole('list', { name: 'Provisional leaders' }),
+    ).toHaveTextContent('Owner')
+    expect(
+      await screen.findByRole('region', { name: 'Last week’s winner' }),
+    ).toHaveTextContent('Owner')
+    expect(screen.queryByText(/No award was given/)).not.toBeInTheDocument()
     expect(
       screen.queryByText(/Shared progress is unavailable for this challenge/),
     ).not.toBeInTheDocument()
