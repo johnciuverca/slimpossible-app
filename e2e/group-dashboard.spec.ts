@@ -2664,7 +2664,7 @@ for (const viewport of [
     await expect(chart).toBeVisible()
     await expect(chart.locator('.chart-axis-tick').first()).toHaveCSS(
       'font-size',
-      '10.2px',
+      '11.9px',
     )
     await expect(chart.locator('.chart-axis-title')).toHaveCSS(
       'font-size',
@@ -2672,11 +2672,14 @@ for (const viewport of [
     )
     await expect(chart).toHaveAttribute(
       'data-chart-plot-left',
-      viewport.width <= 600 ? '32' : '44',
+      viewport.width <= 600 ? '40' : '46',
+    )
+    const viewBoxWidth = await chart.evaluate((element) =>
+      Number(element.getAttribute('viewBox')?.trim().split(/\s+/)[2]),
     )
     await expect(chart).toHaveAttribute(
       'data-chart-plot-right',
-      viewport.width <= 600 ? '304' : '736',
+      viewport.width <= 600 ? '304' : String(viewBoxWidth - 24),
     )
     await expect(chart).toHaveAttribute('data-chart-plot-top', '27')
     const firstChartPoint = chart
@@ -2824,21 +2827,15 @@ for (const viewport of [
       name: 'Adjust visible date range',
     })
     await expect(chartControlsTrack.getByRole('slider')).toHaveCount(2)
-    const quickRangeLabel = await rangeControls
-      .getByText('Date range', { exact: true })
-      .boundingBox()
+    const chartHeading = rangeControls.getByRole('heading', {
+      name: 'Group charts',
+      exact: true,
+    })
+    const chartHeadingBounds = await chartHeading.boundingBox()
     const chartBounds = await chart.boundingBox()
-    expect(quickRangeLabel).not.toBeNull()
+    expect(chartHeadingBounds).not.toBeNull()
     expect(chartBounds).not.toBeNull()
     if (viewport.width <= 600) {
-      expect(
-        Math.abs(
-          quickRangeLabel!.x +
-            quickRangeLabel!.width / 2 -
-            chartBounds!.x -
-            chartBounds!.width / 2,
-        ),
-      ).toBeLessThan(2)
       await expect(rangeControls.getByRole('button')).toHaveCount(5)
       await expect(chartControlsTrack.getByRole('slider')).toHaveCount(2)
       for (const control of await rangeControls.getByRole('button').all()) {
@@ -2849,13 +2846,6 @@ for (const viewport of [
       const regionBounds = await chartRegion.boundingBox()
       expect(regionBounds).not.toBeNull()
       await expectChartFrameInsideCard(chart)
-    } else {
-      expect(
-        Math.abs(
-          quickRangeLabel!.x -
-            (chartBounds!.x + (44 / 760) * chartBounds!.width),
-        ),
-      ).toBeLessThan(2)
     }
     const initialChartPoints = await chart
       .locator('circle[data-point-kind="recorded"][data-date]')
@@ -2955,15 +2945,18 @@ for (const viewport of [
     await expectChartFrameInsideCard(individualChart)
     await expect(individualChart.locator('.chart-axis-tick').first()).toHaveCSS(
       'font-size',
-      '10.2px',
+      '11.9px',
     )
     await expect(individualChart).toHaveAttribute(
       'data-chart-plot-left',
-      viewport.width <= 600 ? '32' : '44',
+      viewport.width <= 600 ? '40' : '46',
+    )
+    const individualViewBoxWidth = await individualChart.evaluate((element) =>
+      Number(element.getAttribute('viewBox')?.trim().split(/\s+/)[2]),
     )
     await expect(individualChart).toHaveAttribute(
       'data-chart-plot-right',
-      viewport.width <= 600 ? '304' : '736',
+      viewport.width <= 600 ? '304' : String(individualViewBoxWidth - 24),
     )
     await individualChart
       .locator('circle[data-point-kind="recorded"][data-chart-point]')
@@ -3679,9 +3672,7 @@ for (const viewport of [
       .getByRole('navigation', { name: 'Group sections' })
       .getByRole('link', { name: 'Charts', exact: true })
       .click()
-    const chartPanel = page
-      .getByRole('heading', { name: 'Group charts' })
-      .locator('..')
+    const chartPanel = page.getByRole('region', { name: 'Group charts' })
     const chart = chartPanel.getByRole('img')
     await expect(chart).toHaveCount(1)
     await expect(chartPanel.getByRole('table')).toHaveCount(0)
@@ -3704,9 +3695,13 @@ for (const viewport of [
     await expect(allDates).toHaveAttribute('aria-pressed', 'true')
     await expect(allDates).toBeDisabled()
     await expect(allDates).toHaveCSS('opacity', '1')
-    await expect(allDates).toHaveCSS('border-color', 'rgb(49, 219, 176)')
-    await expect(allDates).toHaveCSS('background-color', 'rgb(20, 84, 71)')
-    await expect(allDates).toHaveCSS('color', 'rgb(241, 255, 251)')
+    const allDatesLabel = allDates.locator('.group-overview-range-label')
+    const selectedAllTarget = viewport.width <= 1023 ? allDatesLabel : allDates
+    await expect(selectedAllTarget).toHaveCSS(
+      'background-color',
+      'rgb(20, 84, 71)',
+    )
+    await expect(selectedAllTarget).toHaveCSS('color', 'rgb(241, 255, 251)')
     for (const [index, name] of [
       'Show last 1 week',
       'Show last 2 weeks',

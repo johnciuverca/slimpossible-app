@@ -364,26 +364,27 @@ export function GroupChartHistory({
         >
           <section
             aria-label={
-              compactOverview
-                ? 'Group weight chart'
-                : view === 'charts'
-                  ? 'Group charts'
-                  : undefined
+              !compactOverview && view === 'charts' ? 'Group charts' : undefined
             }
             aria-labelledby={
-              compactChartPresentation ? undefined : `${id}-history-heading`
+              compactOverview || !compactChartPresentation
+                ? `${id}-history-heading`
+                : undefined
             }
             className={`${view === 'records' ? 'group-records-panel' : 'min-w-0 rounded-2xl border border-stone-200 bg-white'} ${compactChartPresentation ? 'p-3 sm:px-5 sm:pt-3 sm:pb-5' : view === 'records' ? '' : 'p-5 sm:p-7'}`}
           >
             {!compactChartPresentation ||
+            compactOverview ||
             !data ||
             data.state !== 'success' ||
             series.length === 0 ? (
               <h2
                 id={
-                  compactChartPresentation
-                    ? `${id}-chart-heading`
-                    : `${id}-history-heading`
+                  compactOverview
+                    ? `${id}-history-heading`
+                    : compactChartPresentation
+                      ? `${id}-chart-heading`
+                      : `${id}-history-heading`
                 }
                 className={
                   compactChartPresentation
@@ -394,7 +395,7 @@ export function GroupChartHistory({
                 }
               >
                 {compactOverview
-                  ? 'Group progress'
+                  ? 'Group weight chart'
                   : view === 'charts'
                     ? 'Group charts'
                     : view === 'records'
