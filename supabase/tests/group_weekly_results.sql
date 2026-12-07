@@ -387,6 +387,61 @@ begin
 end;
 $$;
 
+-- The live RPC uses the requested Bucharest week and leaves awards untouched.
+begin;
+do $$
+declare
+  group_id constant uuid := '40400000-0000-4000-8000-000000000001';
+  test_sunday date := (clock_timestamp() at time zone 'Europe/Bucharest')::date
+    - extract(dow from clock_timestamp() at time zone 'Europe/Bucharest')::integer - 14;
+  monday date := test_sunday + 1;
+  before_result jsonb;
+  live_row record;
+begin
+  select to_jsonb(award) into strict before_result
+    from public.group_weekly_results as award
+    where award.challenge_id = group_id and award.sunday = test_sunday;
+  insert into public.personal_weigh_ins(id, user_id, recorded_date, weight_kg) values
+    ('40400000-0000-4000-8000-000000000091', '00000000-0000-4000-8000-000000000001', monday, 68),
+    ('40400000-0000-4000-8000-000000000092', '00000000-0000-4000-8000-000000000002', monday, 81),
+    ('40400000-0000-4000-8000-000000000093', '00000000-0000-4000-8000-000000000001', monday + 1, 200),
+    ('40400000-0000-4000-8000-000000000094', '00000000-0000-4000-8000-000000000001', monday + 2, 200);
+  insert into public.personal_weigh_in_group_shares(personal_weigh_in_id, challenge_id) values
+    ('40400000-0000-4000-8000-000000000024', group_id),
+    ('40400000-0000-4000-8000-000000000091', group_id),
+    ('40400000-0000-4000-8000-000000000092', group_id),
+    ('40400000-0000-4000-8000-000000000093', group_id);
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', true);
+  select * into strict live_row from public.get_provisional_group_leader_summary(group_id, test_sunday);
+  if live_row.current_week_end <> test_sunday or live_row.previous_sunday <> test_sunday - 7 then
+    raise exception 'Sunday calculation rolled over before Monday.';
+  end if;
+  select * into strict live_row from public.get_provisional_group_leader_summary(group_id, monday);
+  if live_row.current_week_start <> monday or live_row.previous_sunday <> test_sunday
+    or live_row.eligible_participant_count <> 2
+    or live_row.leader_names <> array['Ben', 'Updated Ava']
+    or live_row.leader_latest_dates <> array[monday, monday] then
+    raise exception 'Monday did not use Monday records and the immediately preceding Sunday baseline: %', live_row;
+  end if;
+  select * into strict live_row from public.get_provisional_group_leader_summary(group_id, monday + 2);
+  if live_row.leader_names <> array['Ben'] or live_row.leader_latest_dates <> array[monday] then
+    raise exception 'Latest shared record did not determine the live leader: %', live_row;
+  end if;
+  if (select to_jsonb(award) from public.group_weekly_results as award
+      where award.challenge_id = group_id and award.sunday = test_sunday) is distinct from before_result then
+    raise exception 'The finalized award changed during the live week.';
+  end if;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000005', true);
+  begin
+    perform public.get_provisional_group_leader_summary(group_id, monday);
+    raise exception 'Nonmember unexpectedly received the live summary.';
+  exception when insufficient_privilege then
+    null;
+  end;
+end;
+$$;
+rollback;
+
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false);
 select * from public.get_group_weekly_result_display(

@@ -49,3 +49,27 @@ export function provisionalWeekDates(
     previousSunday: formatDateOnly(previousSunday),
   }
 }
+
+export function formatGroupWeekRange(sunday: DateOnly) {
+  const end = new Date(`${sunday}T00:00:00.000Z`)
+  end.setUTCDate(end.getUTCDate() + 1)
+  const start = new Date(end)
+  start.setUTCDate(start.getUTCDate() - 7)
+  const date = new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+  if (start.getUTCFullYear() !== end.getUTCFullYear())
+    return `${date.format(start)}–${date.format(end)}`
+  if (start.getUTCMonth() !== end.getUTCMonth()) {
+    const startLabel = new Intl.DateTimeFormat('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC',
+    }).format(start)
+    return `${startLabel}–${date.format(end)}`
+  }
+  return `${start.getUTCDate()}–${date.format(end)}`
+}

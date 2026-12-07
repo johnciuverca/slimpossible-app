@@ -551,11 +551,9 @@ async function installGroupFixtures(
         return
       }
       const hasWeeklyResult =
-        (options.weeklyResultMode === 'finalized' ||
-          options.weeklyResultMode === 'unfinished' ||
-          (options.weeklyResultMode !== 'unfinished' &&
-            options.finalizedWeeklyResultForPrimaryGroup === true)) &&
-        body.target_challenge_id === challengeId
+        options.weeklyResultMode === 'finalized' ||
+        options.weeklyResultMode === 'unfinished' ||
+        options.finalizedWeeklyResultForPrimaryGroup === true
       const isFinalized =
         hasWeeklyResult &&
         options.weeklyResultMode !== 'unfinished' &&
@@ -2150,7 +2148,7 @@ for (const width of [1280, 390]) {
         page.getByRole('table', { name: 'Shared group weight history' }),
       ).toHaveCount(expectedSection === 'Records' ? 1 : 0)
       await expect(
-        page.getByRole('heading', { name: 'Weekly result', exact: true }),
+        page.getByRole('heading', { name: /Last week’s (winner|result)/ }),
       ).toHaveCount(0)
       const members = sections.getByRole('link', {
         name: 'Progress',
@@ -2169,7 +2167,7 @@ for (const width of [1280, 390]) {
       ).toHaveCount(1)
       await sections.getByRole('link', { name: 'Weekly results' }).click()
       await expect(
-        page.getByRole('heading', { name: 'Weekly result', exact: true }),
+        page.getByRole('heading', { name: /Last week’s (winner|result)/ }),
       ).toBeVisible()
       await expect(
         page.getByRole('heading', { name: 'Member progress', exact: true }),
@@ -2746,7 +2744,7 @@ for (const viewport of [
       page.getByRole('navigation', { name: 'Group sections' }),
     ).toHaveCount(1)
     await expect(
-      page.getByRole('heading', { name: 'Weekly result', exact: true }),
+      page.getByRole('heading', { name: /Last week’s (winner|result)/ }),
     ).toHaveCount(0)
     await expect(
       page.getByRole('heading', { name: 'Member progress', exact: true }),
@@ -3326,9 +3324,7 @@ for (const viewport of [
     })
     await expect(primaryWinnerList).toContainText('Ava')
     await expect(primaryWinnerList).toContainText('Ben')
-    await expect(
-      page.getByText('Final shared weekly winners — 2 of 3 members recorded'),
-    ).toBeVisible()
+    await expect(page.getByText('Last week’s winners')).toBeVisible()
     await expect(
       primaryWinnerList.getByRole('listitem').filter({ hasText: 'Ben' }),
     ).toContainText('Ben')
@@ -3390,11 +3386,11 @@ for (const viewport of [
       .toBeLessThanOrEqual(viewport.width)
   })
 
-  test(`locked weekly result replaces provisional leaders and survives week rollover on ${viewport.label}`, async ({
+  test(`Sunday cutoff closes live leaders and Monday advances both views on ${viewport.label}`, async ({
     page,
   }) => {
     await page.clock.install({
-      time: new Date('2026-11-22T21:59:30.000Z'),
+      time: new Date('2026-12-06T21:59:30.000Z'),
     })
     await page.setViewportSize({ height: 900, width: viewport.width })
     await installGroupFixtures(
@@ -3409,7 +3405,7 @@ for (const viewport of [
       undefined,
       {
         weeklyResultMode: 'finalized',
-        finalizedSunday: '2026-11-22',
+        finalizedSunday: '2026-12-06',
       },
     )
     await page.goto('/e2e/fixtures/today-harness.html?scenario=group')
@@ -3418,20 +3414,20 @@ for (const viewport of [
     })
     await expect(overviewCard).toContainText('2 of 3 active members checked in')
     await expect(overviewCard).toContainText('Finalized and locked')
+    await expect(overviewCard).toContainText('30 Nov–7 Dec 2026')
     const sections = page.getByRole('navigation', {
       name: 'Group sections',
     })
     await sections.getByRole('link', { name: 'Weekly results' }).click()
 
     const winnerList = page.getByRole('list', { name: 'Weekly winners' })
+    const liveCard = page.getByRole('region', { name: 'Provisional leader' })
+    await expect(liveCard).toContainText('30 Nov–7 Dec 2026')
+    await expect(liveCard).toContainText('The Sunday cutoff has passed')
     await expect(
-      page.getByText('Final shared weekly winners — 2 of 3 members recorded'),
-    ).toBeVisible()
-    await expect(winnerList).toContainText('Ava')
-    await expect(winnerList).toContainText('Ben')
-    await expect(
-      page.getByRole('heading', { name: 'Provisional leader' }),
+      page.getByRole('list', { name: 'Provisional leaders' }),
     ).toHaveCount(0)
+    await expect(winnerList).toHaveCount(0)
     await page
       .locator('.group-overview-result')
       .first()
@@ -3444,10 +3440,15 @@ for (const viewport of [
     await expect(
       page.getByText('Shared provisional leaders', { exact: true }),
     ).toBeVisible()
+    await expect(liveCard).toContainText('7–14 Dec 2026')
+    await expect(liveCard).toContainText('Dec 6, 2026')
     await expect(winnerList).toContainText('Ava')
     await expect(winnerList).toContainText('Ben')
     await sections.getByRole('link', { name: 'Overview' }).click()
-    await expect(overviewCard).toContainText('Opens Nov 29, 2026')
+    await expect(overviewCard).toContainText('7–14 Dec 2026')
+    await expect(overviewCard).toContainText(
+      'Sunday check-in opens Dec 13, 2026',
+    )
     await expect(overviewCard).not.toContainText(
       'of 3 active members checked in',
     )
@@ -3592,9 +3593,10 @@ for (const viewport of [
   })
 
   for (const weeklyResultMode of ['pending', 'error'] as const) {
-    test(`authoritative ${weeklyResultMode} status does not expose provisional leaders on ${viewport.label}`, async ({
+    test(`last week’s ${weeklyResultMode} status leaves current leaders visible on ${viewport.label}`, async ({
       page,
     }) => {
+      await page.clock.install({ time: new Date('2026-12-07T08:00:00Z') })
       await page.setViewportSize({ height: 900, width: viewport.width })
       const fixtures = await installGroupFixtures(
         page,
@@ -3616,23 +3618,17 @@ for (const viewport of [
 
       if (weeklyResultMode === 'pending') {
         await expect(
-          page.getByText('Checking the weekly result.'),
+          page.getByText('Checking last week’s result…'),
         ).toBeVisible()
       } else {
         await expect(
-          page.getByText('Weekly result status unavailable'),
+          page.getByText('Last week’s finalized result is unavailable.'),
         ).toBeVisible()
       }
       await expect(
-        page.getByRole('heading', { name: 'Provisional leader' }),
-      ).toHaveCount(0)
-
-      if (weeklyResultMode === 'pending') {
-        fixtures.releaseWeeklyResultStatus()
-        await expect(
-          page.getByText('Shared provisional leaders', { exact: true }),
-        ).toBeVisible()
-      }
+        page.getByText('Shared provisional leaders', { exact: true }),
+      ).toBeVisible()
+      if (weeklyResultMode === 'pending') fixtures.releaseWeeklyResultStatus()
     })
   }
 
@@ -3650,7 +3646,7 @@ for (const viewport of [
       undefined,
       undefined,
       'e2e-owner',
-      { participantAvatars: true },
+      { participantAvatars: true, finalizedWeeklyResultForPrimaryGroup: true },
     )
     await page.goto('/e2e/fixtures/today-harness.html?scenario=group')
 
