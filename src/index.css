@@ -1893,10 +1893,6 @@ body {
 .group-shell .contextual-subnav-scroll {
   max-width: none;
 }
-.group-shell .account-control summary {
-  padding-right: 0;
-  border-right-width: 0;
-}
 .group-context-subnav-inner {
   display: flex;
   align-items: center;
