@@ -85,12 +85,48 @@ describe('Group chart history', () => {
       screen.getByRole('tablist', { name: 'Shared group members' }),
     ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Show all dates' })).toBeVisible()
+    expect(
+      screen.queryByRole('status', {
+        name: 'Actual record change in selected chart range',
+      }),
+    ).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: 'Ben' }))
     expect(screen.getByText('Ben · shared with this group only')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Show last 1 week' }))
     expect(
       screen.getByRole('button', { name: 'Show last 1 week' }),
     ).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('hides the member change row on Group Overview while retaining the chart controls', async () => {
+    render(
+      <GroupChartHistory
+        challengeId="group"
+        viewerId="viewer"
+        persistence={persistence(
+          vi.fn().mockResolvedValue({ state: 'success', data: rows }),
+        )}
+        refreshVersion={0}
+        compactOverview
+      />,
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: 'Group progress' }),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('group', { name: 'Quick date ranges' }),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('img', {
+        name: 'Weight (kg) — shared group history',
+      }),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('status', {
+        name: 'Actual record change in selected chart range',
+      }),
+    ).not.toBeInTheDocument()
   })
 
   it('keeps a clipped one-date week daily in the Group chart', async () => {

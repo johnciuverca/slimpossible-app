@@ -447,6 +447,7 @@ export function GroupChartHistory({
                     >
                       <SharedWeightChart
                         compactOlderHistory={!selectedKey}
+                        showRangeSummary={false}
                         title="Weight (kg) — shared group history"
                         description={`Each member is plotted at their actual shared weight in kilograms. ${selectedKey ? 'Points represent shared dates; lines connect only consecutive days.' : 'The latest 7 calendar dates stay detailed. Larger older points show Monday–Sunday averages of actual shared records; activate them to expand daily points.'}${compactOverview ? '' : ' The Records tab provides exact shared weights and labels estimates between them.'}`}
                         yLabel="Weight (kg)"

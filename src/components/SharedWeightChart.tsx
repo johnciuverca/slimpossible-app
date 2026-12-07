@@ -98,6 +98,7 @@ export function SharedWeightChart({
   compactOlderHistory = false,
   compactOverview = false,
   overviewPresentation = false,
+  showRangeSummary = true,
   compactOverviewTitle = 'Group progress',
   compactOverviewHeadingId,
   rangeSummaryLabel = 'Actual change',
@@ -127,6 +128,7 @@ export function SharedWeightChart({
   compactOlderHistory?: boolean
   compactOverview?: boolean
   overviewPresentation?: boolean
+  showRangeSummary?: boolean
   compactOverviewTitle?: string
   compactOverviewHeadingId?: string
   rangeSummaryLabel?: string
@@ -1240,7 +1242,7 @@ export function SharedWeightChart({
           </button>
         ) : null}
       </div>
-      {rangeSummaryRows.length ? (
+      {showRangeSummary && rangeSummaryRows.length ? (
         <div
           className={`${useOverviewPresentation ? 'mt-1' : 'mt-2'} flex flex-wrap gap-x-3 gap-y-1 text-xs leading-4 text-ink-muted`}
           data-chart-range-summary
