@@ -1119,6 +1119,7 @@ for (const width of [320, 390, 430, 1280, 1920]) {
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: 900 })
+    await page.clock.setFixedTime(new Date('2026-09-22T12:00:00Z'))
     await installGroupFixtures(page, true)
     await page.route(
       `${supabaseRestUrl}/rpc/get_group_chart_history`,
@@ -1576,7 +1577,11 @@ for (const width of [320, 390, 430, 1280, 1920]) {
         'circle[data-point-kind="recorded"][data-series-id="opaque-member-a"][data-date="2026-09-01"]',
       ),
     ).toHaveCount(1)
-    await page.getByRole('button', { name: 'Back to weekly averages' }).click()
+    await page
+      .getByRole('button', {
+        name: width <= 600 ? 'Collapse history' : 'Back to weekly averages',
+      })
+      .click()
     await expect(memberWeek).toHaveCount(1)
     await chart.screenshot({
       path: testInfo.outputPath(`group-member-chart-${width}.png`),
@@ -2221,6 +2226,7 @@ for (const layout of [
     })
     try {
       const page = await context.newPage()
+      await page.clock.setFixedTime(new Date('2026-09-22T12:00:00Z'))
       await installGroupFixtures(
         page,
         true,
@@ -2738,6 +2744,7 @@ for (const viewport of [
   }) => {
     await page.setViewportSize({ height: 900, width: viewport.width })
     await page.emulateMedia({ colorScheme: 'dark' })
+    await page.clock.setFixedTime(new Date('2026-09-22T12:00:00Z'))
     const requests = await installGroupFixtures(page, true)
     await page.goto('/e2e/fixtures/today-harness.html?scenario=group')
     await page
@@ -4268,6 +4275,7 @@ test('the shared chart range handles respond to mobile touch dragging', async ({
   })
   try {
     const page = await context.newPage()
+    await page.clock.setFixedTime(new Date('2026-09-22T12:00:00Z'))
     await installGroupFixtures(page, true)
     await page.goto('/e2e/fixtures/today-harness.html?scenario=group')
     await page
@@ -4586,6 +4594,7 @@ test.describe('group chart weigh-in dots', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 900 })
+    await page.clock.setFixedTime(new Date('2026-09-22T12:00:00Z'))
     const requests = await installGroupFixtures(
       page,
       true,

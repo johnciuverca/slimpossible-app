@@ -141,9 +141,10 @@ export function GroupChartHistory({
     }
   }, [challengeId, persistence, key, enabled])
   const data = snapshot?.key === key ? snapshot : null
+  const today = localDateOnly()
   const allSeries = createGroupChartHistory(
     enabled ? (data?.entries ?? []) : [],
-    localDateOnly(),
+    today,
   )
   const memberColors = createGroupMemberChartColorMap(
     allSeries.map((member) => member.memberKey),
@@ -452,9 +453,15 @@ export function GroupChartHistory({
                         touchDateNavigation={
                           view === 'charts' && !compactOverview
                         }
+                        mobileHistoryToday={
+                          view === 'charts' && !compactOverview
+                            ? today
+                            : undefined
+                        }
+                        mobileAllMembers={!selectedKey}
                         showRangeSummary={false}
                         title="Weight (kg) — shared group history"
-                        description={`Each member is plotted at their actual shared weight in kilograms. Points represent shared dates; lines connect only consecutive days. The latest 7 calendar dates stay detailed. Larger older points show Monday–Sunday averages of actual shared records; activate them to expand daily points.${compactOverview ? '' : ' The Records tab provides exact shared weights and labels estimates between them.'}`}
+                        description={`Each member is plotted at their actual shared weight in kilograms. Daily points represent shared dates and lines connect consecutive days. The latest 7 calendar dates stay detailed. Activate older weekly averages to see daily points.${view === 'charts' ? ' On phones, older months can show monthly averages that expand to weeks.' : ''}${compactOverview ? '' : ' The Records tab provides exact shared weights and labels estimates between them.'}`}
                         yLabel="Weight (kg)"
                         min={min}
                         max={max}

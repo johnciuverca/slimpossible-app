@@ -14,6 +14,11 @@ import {
   compressedChartSlots,
   slotIndex,
 } from '../models/compressedChartTimeline'
+import {
+  compactMobileChartHistory,
+  mobileChartSlots,
+  mobileChartSummary,
+} from '../models/mobileChartHistory'
 import { compactWeeklyHistory } from '../models/weeklyChartHistory'
 import { useChartTouchRange } from './useChartTouchRange'
 import { sharedChartAxisTickPx, sharedChartTheme } from './sharedChartTheme'
@@ -26,6 +31,7 @@ export type SharedChartPoint = {
   label?: string
   markerLabel?: string
   estimated?: boolean
+  monthlySummary?: boolean
   weeklySummary?: string
   weeklyStart?: string
   weeklyEnd?: string
@@ -102,6 +108,8 @@ export function SharedWeightChart({
   overviewPresentation = false,
   showRangeSummary = true,
   touchDateNavigation = false,
+  mobileHistoryToday,
+  mobileAllMembers = false,
   compactOverviewTitle = 'Group progress',
   compactOverviewHeadingId,
   rangeSummaryLabel = 'Actual change',
@@ -133,6 +141,8 @@ export function SharedWeightChart({
   overviewPresentation?: boolean
   showRangeSummary?: boolean
   touchDateNavigation?: boolean
+  mobileHistoryToday?: string
+  mobileAllMembers?: boolean
   compactOverviewTitle?: string
   compactOverviewHeadingId?: string
   rangeSummaryLabel?: string
@@ -208,6 +218,8 @@ export function SharedWeightChart({
     }
   }, [useOverviewPresentation, fitContainer])
   const compactLayout = fitContainer && compactFitLayout
+  const mobileHistory = compactLayout && mobileHistoryToday !== undefined
+  const sparseLabels = mobileHistory && mobileAllMembers
   const chartAxisTickPx = useOverviewPresentation
     ? 14 * sharedChartTheme.axisTickScale
     : sharedChartAxisTickPx
@@ -335,6 +347,11 @@ export function SharedWeightChart({
     '1w' | '2w' | '1m' | '3m' | 'all' | 'custom'
   >('all')
   const [expandedWeeks, setExpandedWeeks] = useState<Set<string>>(new Set())
+  const expandedPeriod = useRef<{
+    seriesId?: string
+    start: string
+    end: string
+  } | null>(null)
   useEffect(() => {
     if (restoreWeeklyFocus) {
       const summary = Array.from(
@@ -342,7 +359,10 @@ export function SharedWeightChart({
           '[data-weekly-summary]',
         ) ?? [],
       ).find(
-        (point) => point.dataset.weeklySummary === expandedOriginRef.current,
+        (point) =>
+          point.dataset.weeklySummary === expandedOriginRef.current &&
+          (!expandedPeriod.current ||
+            point.dataset.seriesId === expandedPeriod.current.seriesId),
       )
       const fallback =
         rangeControlsRef.current?.querySelector<HTMLButtonElement>(
@@ -360,14 +380,25 @@ export function SharedWeightChart({
     const weekStart = origin.slice(separator + 1)
     const expandedPoint = Array.from(
       plotRef.current?.querySelectorAll<SVGCircleElement>(
-        '[data-point-kind="recorded"]',
+        '[data-point-kind="recorded"], [data-point-kind="weekly-summary"]',
       ) ?? [],
-    ).find(
-      (point) =>
+    ).find((point) => {
+      const date = point.dataset.date
+      const period = expandedPeriod.current
+      if (period)
+        return (
+          point.dataset.seriesId === period.seriesId &&
+          date &&
+          date >= period.start &&
+          date <= period.end
+        )
+      return (
+        point.dataset.pointKind === 'recorded' &&
         point.dataset.seriesId === seriesId &&
-        point.dataset.date &&
-        monday(day(point.dataset.date)) === day(weekStart),
-    )
+        date &&
+        monday(day(date)) === day(weekStart)
+      )
+    })
     ;(
       expandedPoint ??
       rangeControlsRef.current?.querySelector<HTMLButtonElement>(
@@ -376,16 +407,13 @@ export function SharedWeightChart({
     )?.focus()
   }, [restoreWeeklyFocus, expandedWeeks])
   const sourceSeries = series
-  series = useMemo(
-    () =>
-      compactOlderHistory
-        ? compactWeeklyHistory(sourceSeries, expandedWeeks)
-        : sourceSeries,
-    [compactOlderHistory, sourceSeries, expandedWeeks],
-  )
   const activatePoint = (point: SharedChartPoint, seriesId?: string) => {
     if (point.weeklySummary) {
       expandedOriginRef.current = point.weeklySummary
+      expandedPeriod.current =
+        mobileHistory && point.weeklyStart && point.weeklyEnd
+          ? { seriesId, start: point.weeklyStart, end: point.weeklyEnd }
+          : null
       focusExpandedWeekRef.current = selectedPoint?.source === 'focus'
       setExpandedWeeks((current) => new Set([...current, point.weeklySummary!]))
       setSelectedPoint(null)
@@ -434,12 +462,41 @@ export function SharedWeightChart({
       .filter((point) => !point.estimated)
       .map((point) => day(point.date)),
   )
+  const mobileSlots = useMemo(
+    () =>
+      mobileHistory && mobileHistoryToday
+        ? mobileChartSlots(
+            firstDay,
+            lastDay,
+            day(mobileHistoryToday),
+            expandedWeeks,
+          )
+        : null,
+    [mobileHistory, mobileHistoryToday, firstDay, lastDay, expandedWeeks],
+  )
   const fullSlots = useMemo(
     () =>
-      compactOlderHistory
+      mobileSlots ??
+      (compactOlderHistory
         ? compressedChartSlots(firstDay, lastDay, newestRecorded, expandedWeeks)
-        : [],
-    [compactOlderHistory, firstDay, lastDay, newestRecorded, expandedWeeks],
+        : []),
+    [
+      mobileSlots,
+      compactOlderHistory,
+      firstDay,
+      lastDay,
+      newestRecorded,
+      expandedWeeks,
+    ],
+  )
+  series = useMemo(
+    () =>
+      mobileSlots
+        ? compactMobileChartHistory(sourceSeries, mobileSlots)
+        : compactOlderHistory
+          ? compactWeeklyHistory(sourceSeries, expandedWeeks)
+          : sourceSeries,
+    [mobileSlots, compactOlderHistory, sourceSeries, expandedWeeks],
   )
   const displaySlots = fullSlots.filter(
     (slot) => slot.end >= startDay && slot.start <= endDay,
@@ -499,6 +556,12 @@ export function SharedWeightChart({
       if (point.weeklySummary && point.weeklyStart && point.weeklyEnd) {
         if (day(point.weeklyEnd) < startDay || day(point.weeklyStart) > endDay)
           return []
+        if (
+          mobileHistory &&
+          inRange(point.weeklyStart) &&
+          inRange(point.weeklyEnd)
+        )
+          return [point]
         const sourceActuals =
           sourceSeries
             .find((source) => source.id === item.id)
@@ -513,6 +576,17 @@ export function SharedWeightChart({
         const visibleActualDates = new Set(
           sourceActuals.map((sourcePoint) => sourcePoint.date),
         )
+        if (mobileHistory) {
+          const distinctActuals = Array.from(
+            new Map(sourceActuals.map((point) => [point.date, point])).values(),
+          )
+          return mobileChartSummary(distinctActuals, {
+            weeklySummary: point.weeklySummary,
+            weeklyStart: dateAtDay(Math.max(startDay, day(point.weeklyStart))),
+            weeklyEnd: dateAtDay(Math.min(endDay, day(point.weeklyEnd))),
+            monthlySummary: point.monthlySummary,
+          })
+        }
         if (visibleActualDates.size === 1) {
           const onlyDate = visibleActualDates.values().next().value
           return sourceActuals.filter(
@@ -960,7 +1034,14 @@ export function SharedWeightChart({
   )
   const dates = compactOlderHistory
     ? displaySlots
-        .filter((_, index) => index % slotTickStride === 0)
+        .filter(
+          (_, index) =>
+            index %
+              (sparseLabels
+                ? Math.max(slotTickStride, Math.ceil(displaySlots.length / 4))
+                : slotTickStride) ===
+            0,
+        )
         .map((slot) => Math.max(startDay, slot.start))
     : compactLayout
       ? Array.from({ length: span ? compactDateTickCount : 1 }, (_, index) =>
@@ -1002,12 +1083,16 @@ export function SharedWeightChart({
             : selectedPreset === 'custom'
               ? 'Selected dates'
               : 'All recorded dates'
+  const lastSlot = fullSlots.at(-1)
+  const slotRangeLimit =
+    fullSlots.length -
+    (lastSlot ? 0.5 / (lastSlot.end - lastSlot.start + 1) : 0.5)
   const rangePercent = (value: number) => {
     if (compactOlderHistory) {
       const index = slotIndex(fullSlots, value)
       const slot = fullSlots[index]
       const origin = 0.5 / (fullSlots[0].end - fullSlots[0].start + 1)
-      const limit = fullSlots.length - 0.5
+      const limit = slotRangeLimit
       const position =
         index + (value - slot.start + 0.5) / (slot.end - slot.start + 1)
       return limit === origin
@@ -1048,7 +1133,7 @@ export function SharedWeightChart({
     )
     if (compactOlderHistory) {
       const origin = 0.5 / (fullSlots[0].end - fullSlots[0].start + 1)
-      const limit = fullSlots.length - 0.5
+      const limit = slotRangeLimit
       const position = origin + percent * (limit - origin)
       const index = Math.min(fullSlots.length - 1, Math.floor(position))
       const slot = fullSlots[index]
@@ -1266,7 +1351,7 @@ export function SharedWeightChart({
               setRestoreWeeklyFocus(true)
             }}
           >
-            Back to weekly averages
+            {mobileHistory ? 'Collapse history' : 'Back to weekly averages'}
           </button>
         ) : null}
       </div>
@@ -1451,11 +1536,26 @@ export function SharedWeightChart({
                     y(point.value),
                   )
                   const showSeriesLabel =
-                    !labelSeriesExtremesOnly ||
-                    extremeSeriesPointIds.has(pointId)
+                    !sparseLabels &&
+                    (!labelSeriesExtremesOnly ||
+                      extremeSeriesPointIds.has(pointId))
                   return (
                     <g key={`${point.date}-${index}`}>
-                      {compactOlderHistory ? (
+                      {point.monthlySummary ? (
+                        <rect
+                          x={x(point.date) - 8}
+                          y={y(point.value) - 8}
+                          width="16"
+                          height="16"
+                          rx="3"
+                          fill={item.color}
+                          stroke={item.color}
+                          strokeWidth="2"
+                          aria-hidden="true"
+                          pointerEvents="none"
+                          data-visual-marker="monthly"
+                        />
+                      ) : compactOlderHistory ? (
                         <circle
                           cx={x(point.date)}
                           cy={y(point.value)}
@@ -1508,11 +1608,13 @@ export function SharedWeightChart({
                         }
                         strokeWidth="2"
                         data-point-kind={
-                          point.weeklySummary
-                            ? 'weekly-summary'
-                            : point.estimated
-                              ? 'estimated'
-                              : 'recorded'
+                          point.monthlySummary
+                            ? 'monthly-summary'
+                            : point.weeklySummary
+                              ? 'weekly-summary'
+                              : point.estimated
+                                ? 'estimated'
+                                : 'recorded'
                         }
                         data-weekly-summary={point.weeklySummary}
                         data-series-id={item.id}
@@ -1768,11 +1870,13 @@ export function SharedWeightChart({
                 }
               >
                 <span className="inline-flex min-h-6 items-center justify-center gap-1 rounded-md border border-forest-800 bg-forest-800 px-1.5 py-1 text-[0.5rem] font-semibold leading-none text-[#072b22] group-hover:bg-forest-900">
-                  {visibleActivePoint.point.weeklySummary
-                    ? 'Expand week'
-                    : visibleActivePoint.point.estimated
-                      ? 'Record weight'
-                      : 'Edit weight'}
+                  {visibleActivePoint.point.monthlySummary
+                    ? 'Expand month'
+                    : visibleActivePoint.point.weeklySummary
+                      ? 'Expand week'
+                      : visibleActivePoint.point.estimated
+                        ? 'Record weight'
+                        : 'Edit weight'}
                 </span>
               </button>
             ) : null}
