@@ -11,6 +11,7 @@ type TouchGesture = {
 
 export function useChartTouchRange(
   plotRef: RefObject<SVGSVGElement | null>,
+  surfaceRef: RefObject<HTMLDivElement | null>,
   enabled: boolean,
   options: {
     range: DateRange
@@ -26,8 +27,11 @@ export function useChartTouchRange(
 
   useEffect(() => {
     const node = plotRef.current
-    if (!enabled || !node) return
+    const hitSurface = surfaceRef.current
+    if (!enabled || !node || !hitSurface) return
     const plot = node
+    const surface = hitSurface
+    const document = surface.ownerDocument
     let gesture: TouchGesture | null = null
 
     function start(event: TouchEvent) {
@@ -39,7 +43,7 @@ export function useChartTouchRange(
       const bothOnPlot =
         second &&
         [first, second].every(
-          ({ target }) => target instanceof Node && plot.contains(target),
+          ({ target }) => target instanceof Node && surface.contains(target),
         )
       if (bothOnPlot && gesture?.mode !== 'vertical') {
         // iOS Safari can start page zoom even with touch-action: pan-y.
@@ -116,19 +120,22 @@ export function useChartTouchRange(
       if (gesture?.mode === 'pinch') event.preventDefault()
     }
 
-    plot.addEventListener('touchstart', start, { passive: false })
-    plot.addEventListener('touchmove', move, { passive: false })
-    plot.addEventListener('touchend', end)
-    plot.addEventListener('touchcancel', end)
-    plot.addEventListener('gesturestart', cancelSafariZoom)
-    plot.addEventListener('gesturechange', cancelSafariZoom)
+    const touchOptions = { capture: true, passive: false }
+    surface.addEventListener('touchstart', start, touchOptions)
+    surface.addEventListener('touchmove', move, touchOptions)
+    surface.addEventListener('touchend', end, true)
+    surface.addEventListener('touchcancel', end, true)
+    // Safari can dispatch its gesture event to an ancestor of the touch target.
+    // Only cancel while two contacts that started on this surface are claimed.
+    document.addEventListener('gesturestart', cancelSafariZoom, true)
+    document.addEventListener('gesturechange', cancelSafariZoom, true)
     return () => {
-      plot.removeEventListener('touchstart', start)
-      plot.removeEventListener('touchmove', move)
-      plot.removeEventListener('touchend', end)
-      plot.removeEventListener('touchcancel', end)
-      plot.removeEventListener('gesturestart', cancelSafariZoom)
-      plot.removeEventListener('gesturechange', cancelSafariZoom)
+      surface.removeEventListener('touchstart', start, true)
+      surface.removeEventListener('touchmove', move, true)
+      surface.removeEventListener('touchend', end, true)
+      surface.removeEventListener('touchcancel', end, true)
+      document.removeEventListener('gesturestart', cancelSafariZoom, true)
+      document.removeEventListener('gesturechange', cancelSafariZoom, true)
     }
-  }, [enabled, plotRef])
+  }, [enabled, plotRef, surfaceRef])
 }

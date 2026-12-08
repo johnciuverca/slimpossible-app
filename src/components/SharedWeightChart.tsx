@@ -264,6 +264,7 @@ export function SharedWeightChart({
     observer.observe(plot)
     return () => observer.disconnect()
   }, [compactOlderHistory, compactLayout, series.length])
+  const touchSurfaceRef = useRef<HTMLDivElement>(null)
   const rangeTrackRef = useRef<HTMLDivElement>(null)
   const [hoveredPointId, setHoveredPointId] = useState<string | null>(null)
   const [focusedPointId, setFocusedPointId] = useState<string | null>(null)
@@ -680,7 +681,7 @@ export function SharedWeightChart({
     }
   }, [activePointId, selectedRange, selectedPreset, expandedWeeks])
   const touchNavigationEnabled = touchDateNavigation && lastDay > firstDay
-  useChartTouchRange(plotRef, touchNavigationEnabled, {
+  useChartTouchRange(plotRef, touchSurfaceRef, touchNavigationEnabled, {
     range: { start: startDay, end: endDay },
     bounds: { start: firstDay, end: lastDay },
     onChange: (range) => {
@@ -1283,7 +1284,10 @@ export function SharedWeightChart({
         </div>
       ) : null}
       <div
+        ref={touchSurfaceRef}
+        data-chart-touch-surface={touchNavigationEnabled || undefined}
         className="relative"
+        style={touchNavigationEnabled ? { touchAction: 'pan-y' } : undefined}
         onPointerLeave={() => {
           setHoveredPointId(null)
         }}
@@ -1297,7 +1301,6 @@ export function SharedWeightChart({
           }
           className={chartClassName}
           viewBox={chartViewBox}
-          style={touchNavigationEnabled ? { touchAction: 'pan-y' } : undefined}
           data-chart-plot-left={chartLeft}
           data-chart-plot-right={chartRight}
           data-chart-plot-top={chartTop}
