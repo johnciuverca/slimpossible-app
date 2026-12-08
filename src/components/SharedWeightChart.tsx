@@ -679,8 +679,8 @@ export function SharedWeightChart({
       window.removeEventListener('resize', updatePosition)
     }
   }, [activePointId, selectedRange, selectedPreset, expandedWeeks])
-  const touchRangeHandlers = useChartTouchRange({
-    enabled: touchDateNavigation && lastDay > firstDay,
+  const touchNavigationEnabled = touchDateNavigation && lastDay > firstDay
+  useChartTouchRange(plotRef, touchNavigationEnabled, {
     range: { start: startDay, end: endDay },
     bounds: { start: firstDay, end: lastDay },
     onChange: (range) => {
@@ -1297,12 +1297,7 @@ export function SharedWeightChart({
           }
           className={chartClassName}
           viewBox={chartViewBox}
-          {...touchRangeHandlers}
-          style={
-            touchDateNavigation && lastDay > firstDay
-              ? { touchAction: 'pan-y' }
-              : undefined
-          }
+          style={touchNavigationEnabled ? { touchAction: 'pan-y' } : undefined}
           data-chart-plot-left={chartLeft}
           data-chart-plot-right={chartRight}
           data-chart-plot-top={chartTop}

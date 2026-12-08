@@ -119,3 +119,80 @@ test('Group Charts supports pinch, pan, scrolling, point taps and keyboard reset
   )
   await expect(plot).not.toHaveCSS('touch-action', 'pan-y')
 })
+
+test('plot claims two touches and leaves vertical and outside gestures to Safari', async ({
+  page,
+}) => {
+  await page.goto('/e2e/fixtures/group-chart-harness.html?view=charts&gestures')
+  const plot = page.locator('svg[data-chart-plot-left]')
+  const cancellations = await plot.evaluate((element) => {
+    const rect = element.getBoundingClientRect()
+    const outside = document.querySelector('main > p')!
+    function contact(
+      identifier: number,
+      x: number,
+      y: number,
+      target = element,
+    ) {
+      return {
+        identifier,
+        target,
+        clientX: rect.left + x,
+        clientY: rect.top + y,
+      }
+    }
+    function send(
+      target: Element,
+      type: string,
+      touches: ReturnType<typeof contact>[],
+    ) {
+      // Desktop WebKit does not expose a constructible Touch. This verifies
+      // our listener contract, while the Chromium case sends browser input.
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'touches', { value: touches })
+      return !target.dispatchEvent(event)
+    }
+    const first = contact(1, 120, 110)
+    const second = contact(2, 200, 110)
+    const outsideContact = contact(2, 200, 110, outside)
+    const singleStart = send(element, 'touchstart', [first])
+    const verticalMove = send(element, 'touchmove', [contact(1, 121, 145)])
+    send(element, 'touchcancel', [])
+    const outsideStart = send(outside, 'touchstart', [outsideContact])
+    const mixedStart = send(element, 'touchstart', [first, outsideContact])
+    send(element, 'touchcancel', [])
+    const secondStart = send(element, 'touchstart', [first, second])
+    const safariGesture = !element.dispatchEvent(
+      new Event('gesturestart', { bubbles: true, cancelable: true }),
+    )
+    const safariOutside = !outside.dispatchEvent(
+      new Event('gesturechange', { bubbles: true, cancelable: true }),
+    )
+    const pinchMove = send(element, 'touchmove', [
+      contact(1, 65, 110),
+      contact(2, 255, 110),
+    ])
+    send(element, 'touchend', [])
+    return {
+      singleStart,
+      verticalMove,
+      outsideStart,
+      mixedStart,
+      secondStart,
+      safariGesture,
+      safariOutside,
+      pinchMove,
+    }
+  })
+  expect(cancellations).toEqual({
+    singleStart: false,
+    verticalMove: false,
+    outsideStart: false,
+    mixedStart: false,
+    secondStart: true,
+    safariGesture: true,
+    safariOutside: false,
+    pinchMove: true,
+  })
+  await expect(page.getByRole('button', { name: 'Reset zoom' })).toBeVisible()
+})
