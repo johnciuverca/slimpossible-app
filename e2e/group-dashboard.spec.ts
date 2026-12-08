@@ -1499,15 +1499,13 @@ for (const width of [320, 390, 430, 1280, 1920]) {
       .press('ArrowRight')
     await expect(summary).toHaveCount(0)
     const clippedPoint = page.locator(
-      `circle[data-point-kind="${width <= 600 ? 'weekly-summary' : 'recorded'}"][data-series-id="opaque-member-a"][data-date="2026-09-02"]`,
+      'circle[data-point-kind="weekly-summary"][data-series-id="opaque-member-a"][data-date="2026-09-02"]',
     )
     await expect(clippedPoint).toHaveAttribute('data-value', '88')
     await clippedPoint.focus()
-    const clippedTooltip = page.getByRole('tooltip')
-    await expect(clippedTooltip).toContainText('88 kg')
-    if (width <= 600)
-      await expect(clippedTooltip).toContainText('Weekly average 88 kg')
-    else await expect(clippedTooltip).not.toContainText('Weekly average')
+    await expect(page.getByRole('tooltip')).toContainText(
+      'Weekly average 88 kg',
+    )
     await page
       .getByRole('slider', { name: 'Visible range start' })
       .press('ArrowLeft')
@@ -1552,11 +1550,10 @@ for (const width of [320, 390, 430, 1280, 1920]) {
     const avaWeeklySummaries = chart.locator(
       'circle[data-point-kind="weekly-summary"][data-series-id="opaque-member-a"]',
     )
-    await expect(avaWeeklySummaries).toHaveCount(width <= 600 ? 3 : 2)
-    const singletonKind = width <= 600 ? 'weekly-summary' : 'recorded'
+    await expect(avaWeeklySummaries).toHaveCount(3)
     await expect(
       chart.locator(
-        `circle[data-point-kind="${singletonKind}"][data-series-id="opaque-member-a"][data-date="2026-09-15"]`,
+        `circle[data-point-kind="weekly-summary"][data-series-id="opaque-member-a"][data-date="2026-09-15"]`,
       ),
     ).toHaveCount(1)
     const memberWeek = chart.locator(
@@ -2796,7 +2793,7 @@ for (const viewport of [
       viewport.width <= 600 ? '304' : String(viewBoxWidth - 24),
     )
     await expect(chart).toHaveAttribute('data-chart-plot-top', '27')
-    if (viewport.width <= 600) await expandSeptember20Week(page)
+    await expandSeptember20Week(page)
     const firstChartPoint = chart
       .locator('circle[data-point-kind="recorded"][data-chart-point]')
       .first()
@@ -2963,7 +2960,7 @@ for (const viewport of [
       expect(regionBounds).not.toBeNull()
       await expectChartFrameInsideCard(chart)
     }
-    if (viewport.width <= 600) await expandSeptember20Week(page)
+    await expandSeptember20Week(page)
     const initialChartPoints = await chart
       .locator('circle[data-point-kind="recorded"][data-date]')
       .count()
@@ -3075,7 +3072,7 @@ for (const viewport of [
       'data-chart-plot-right',
       viewport.width <= 600 ? '304' : String(individualViewBoxWidth - 24),
     )
-    if (viewport.width <= 600) await expandSeptember20Week(page)
+    await expandSeptember20Week(page)
     await individualChart
       .locator('circle[data-point-kind="recorded"][data-chart-point]')
       .first()
@@ -3124,14 +3121,9 @@ for (const viewport of [
       'aria-valuetext',
       originalIndividualEnd!,
     )
-    if (viewport.width <= 600) {
-      // The window includes today even if this member has no record for it.
-      await expect(individualEnd).toHaveAttribute(
-        'aria-valuetext',
-        '21.09.2026',
-      )
-      await page.keyboard.press('ArrowLeft')
-    }
+    // The window includes today even if this member has no record for it.
+    await expect(individualEnd).toHaveAttribute('aria-valuetext', '21.09.2026')
+    await page.keyboard.press('ArrowLeft')
     await expect(
       individualChart.locator('circle[data-point-kind="recorded"][data-date]'),
     ).toHaveCount(1)
@@ -4612,11 +4604,14 @@ test('archived groups leave normal navigation and remain accessible as read-only
 test.describe('group chart weigh-in dots', () => {
   test.use({ hasTouch: true, viewport: { width: 1280, height: 900 } })
 
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-09-22T12:00:00Z'))
+  })
+
   test('Group estimate context supports an explicit private save', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 900 })
-    await page.clock.setFixedTime(new Date('2026-09-22T12:00:00Z'))
     const requests = await installGroupFixtures(
       page,
       true,

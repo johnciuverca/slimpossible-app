@@ -15,10 +15,10 @@ import {
   slotIndex,
 } from '../models/compressedChartTimeline'
 import {
-  compactMobileChartHistory,
-  mobileChartSlots,
-  mobileChartSummary,
-} from '../models/mobileChartHistory'
+  compactCalendarChartHistory,
+  calendarChartSlots,
+  calendarChartSummary,
+} from '../models/calendarChartHistory'
 import { compactWeeklyHistory } from '../models/weeklyChartHistory'
 import { useCompactChartLayout } from './useCompactChartLayout'
 import { useChartTouchRange } from './useChartTouchRange'
@@ -111,7 +111,7 @@ export function SharedWeightChart({
   overviewPresentation = false,
   showRangeSummary = true,
   touchDateNavigation = false,
-  mobileHistoryToday,
+  calendarHistoryToday,
   mobileAllMembers = false,
   compactOverviewTitle = 'Group progress',
   compactOverviewHeadingId,
@@ -144,7 +144,7 @@ export function SharedWeightChart({
   overviewPresentation?: boolean
   showRangeSummary?: boolean
   touchDateNavigation?: boolean
-  mobileHistoryToday?: string
+  calendarHistoryToday?: string
   mobileAllMembers?: boolean
   compactOverviewTitle?: string
   compactOverviewHeadingId?: string
@@ -201,8 +201,8 @@ export function SharedWeightChart({
       window.removeEventListener('resize', update)
     }
   }, [useOverviewPresentation, fitContainer])
-  const mobileHistory = compactLayout && mobileHistoryToday !== undefined
-  const sparseLabels = mobileHistory && mobileAllMembers
+  const calendarHistory = calendarHistoryToday !== undefined
+  const sparseLabels = calendarHistory && compactLayout && mobileAllMembers
   const chartAxisTickPx = useOverviewPresentation
     ? 14 * sharedChartTheme.axisTickScale
     : sharedChartAxisTickPx
@@ -398,7 +398,7 @@ export function SharedWeightChart({
     if (point.weeklySummary) {
       expandedOriginRef.current = point.weeklySummary
       expandedPeriod.current =
-        mobileHistory && point.weeklyStart && point.weeklyEnd
+        calendarHistory && point.weeklyStart && point.weeklyEnd
           ? { seriesId, start: point.weeklyStart, end: point.weeklyEnd }
           : null
       focusExpandedWeekRef.current = selectedPoint?.source === 'focus'
@@ -421,8 +421,8 @@ export function SharedWeightChart({
   ]
   const firstDay = Math.min(...plotted.map((point) => day(point.date)))
   const lastDay =
-    mobileHistory && mobileHistoryToday
-      ? day(mobileHistoryToday)
+    calendarHistory && calendarHistoryToday
+      ? day(calendarHistoryToday)
       : Math.max(...plotted.map((point) => day(point.date)))
   const oneWeekStart = Math.max(firstDay, lastDay - 6)
   const twoWeekStart = Math.max(firstDay, lastDay - 13)
@@ -452,26 +452,34 @@ export function SharedWeightChart({
       .filter((point) => !point.estimated)
       .map((point) => day(point.date)),
   )
-  const mobileSlots = useMemo(
+  const calendarSlots = useMemo(
     () =>
-      mobileHistory && mobileHistoryToday
-        ? mobileChartSlots(
+      calendarHistory && calendarHistoryToday
+        ? calendarChartSlots(
             firstDay,
             lastDay,
-            day(mobileHistoryToday),
+            day(calendarHistoryToday),
             expandedWeeks,
+            compactLayout,
           )
         : null,
-    [mobileHistory, mobileHistoryToday, firstDay, lastDay, expandedWeeks],
+    [
+      calendarHistory,
+      calendarHistoryToday,
+      firstDay,
+      lastDay,
+      expandedWeeks,
+      compactLayout,
+    ],
   )
   const fullSlots = useMemo(
     () =>
-      mobileSlots ??
+      calendarSlots ??
       (compactOlderHistory
         ? compressedChartSlots(firstDay, lastDay, newestRecorded, expandedWeeks)
         : []),
     [
-      mobileSlots,
+      calendarSlots,
       compactOlderHistory,
       firstDay,
       lastDay,
@@ -481,12 +489,12 @@ export function SharedWeightChart({
   )
   series = useMemo(
     () =>
-      mobileSlots
-        ? compactMobileChartHistory(sourceSeries, mobileSlots)
+      calendarSlots
+        ? compactCalendarChartHistory(sourceSeries, calendarSlots)
         : compactOlderHistory
           ? compactWeeklyHistory(sourceSeries, expandedWeeks)
           : sourceSeries,
-    [mobileSlots, compactOlderHistory, sourceSeries, expandedWeeks],
+    [calendarSlots, compactOlderHistory, sourceSeries, expandedWeeks],
   )
   const displaySlots = fullSlots.filter(
     (slot) => slot.end >= startDay && slot.start <= endDay,
@@ -547,7 +555,7 @@ export function SharedWeightChart({
         if (day(point.weeklyEnd) < startDay || day(point.weeklyStart) > endDay)
           return []
         if (
-          mobileHistory &&
+          calendarHistory &&
           inRange(point.weeklyStart) &&
           inRange(point.weeklyEnd)
         )
@@ -557,14 +565,14 @@ export function SharedWeightChart({
             .find((source) => source.id === item.id)
             ?.points.filter(
               (sourcePoint) =>
-                (mobileHistory || !sourcePoint.estimated) &&
+                (calendarHistory || !sourcePoint.estimated) &&
                 !sourcePoint.weeklySummary &&
                 sourcePoint.date >= point.weeklyStart! &&
                 sourcePoint.date <= point.weeklyEnd! &&
                 inRange(sourcePoint.date),
             ) ?? []
-        if (mobileHistory) {
-          return mobileChartSummary(inPeriod, {
+        if (calendarHistory) {
+          return calendarChartSummary(inPeriod, {
             weeklySummary: point.weeklySummary,
             weeklyStart: dateAtDay(Math.max(startDay, day(point.weeklyStart))),
             weeklyEnd: dateAtDay(Math.min(endDay, day(point.weeklyEnd))),
@@ -1336,7 +1344,9 @@ export function SharedWeightChart({
               setRestoreWeeklyFocus(true)
             }}
           >
-            {mobileHistory ? 'Collapse history' : 'Back to weekly averages'}
+            {calendarHistory && compactLayout
+              ? 'Collapse history'
+              : 'Back to weekly averages'}
           </button>
         ) : null}
       </div>
@@ -1501,7 +1511,7 @@ export function SharedWeightChart({
                     strokeWidth="3"
                     strokeLinejoin="round"
                     strokeDasharray={
-                      item.dashed || (mobileHistory && estimated)
+                      item.dashed || (calendarHistory && estimated)
                         ? '5 3'
                         : undefined
                     }

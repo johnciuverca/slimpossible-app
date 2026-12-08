@@ -7,19 +7,20 @@ import { formatChartDate } from './chartDate'
 import { chartDate, chartDay, type ChartSlot } from './compressedChartTimeline'
 
 type SummaryPeriod = 'month' | 'week'
-type MobileSlot = ChartSlot & { period?: SummaryPeriod; key?: string }
+type CalendarSlot = ChartSlot & { period?: SummaryPeriod; key?: string }
 
-export function mobileChartSlots(
+export function calendarChartSlots(
   first: number,
   last: number,
   today: number,
   expanded: ReadonlySet<string>,
-): MobileSlot[] {
+  monthly = true,
+): CalendarSlot[] {
   const cutoff = chartDay(
     provisionalWeekDates(chartDate(today)).currentWeekStart,
   )
   const currentMonth = chartDate(today).slice(0, 7)
-  const slots: MobileSlot[] = []
+  const slots: CalendarSlot[] = []
   const visibleLast = Math.min(last, today)
   for (let start = first; start <= visibleLast;) {
     const { currentWeekStart, currentWeekEnd } = provisionalWeekDates(
@@ -34,9 +35,9 @@ export function mobileChartSlots(
     const lastSunday = monthEnd - new Date(monthEnd * 86400000).getUTCDay()
     const monthKey = `month:${month}-01`
     const weekKey = `week:${currentWeekStart}`
-    let slot: MobileSlot = { start, end: start, weekly: false }
+    let slot: CalendarSlot = { start, end: start, weekly: false }
     if (start < cutoff) {
-      if (month < currentMonth && !expanded.has(monthKey)) {
+      if (monthly && month < currentMonth && !expanded.has(monthKey)) {
         slot = {
           start,
           end: Math.min(visibleLast, cutoff - 1, lastSunday),
@@ -62,7 +63,7 @@ export function mobileChartSlots(
 
 const weight = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
 
-export function mobileChartSummary(
+export function calendarChartSummary(
   points: SharedChartPoint[],
   summary: {
     weeklySummary: string
@@ -104,9 +105,9 @@ export function mobileChartSummary(
   ]
 }
 
-export function compactMobileChartHistory(
+export function compactCalendarChartHistory(
   series: SharedChartSeries[],
-  slots: MobileSlot[],
+  slots: CalendarSlot[],
 ): SharedChartSeries[] {
   return series.map((member) => {
     const byDate = new Map<number, SharedChartPoint>()
@@ -128,7 +129,7 @@ export function compactMobileChartHistory(
         const point = byDate.get(date)
         if (point) plottedPoints.push(point)
       }
-      return mobileChartSummary(plottedPoints, {
+      return calendarChartSummary(plottedPoints, {
         weeklySummary: slot.key,
         weeklyStart: chartDate(slot.start),
         weeklyEnd: chartDate(slot.end),

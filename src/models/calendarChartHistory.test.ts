@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { chartDay } from './compressedChartTimeline'
 import {
-  compactMobileChartHistory,
-  mobileChartSlots,
-} from './mobileChartHistory'
+  compactCalendarChartHistory,
+  calendarChartSlots,
+} from './calendarChartHistory'
 
 const point = (date: string, value: number, estimated = false) => ({
   date,
@@ -14,7 +14,7 @@ const point = (date: string, value: number, estimated = false) => ({
 
 describe('mobile chart history', () => {
   it('keeps the active week daily across a year rollover without splitting a week', () => {
-    const slots = mobileChartSlots(
+    const slots = calendarChartSlots(
       chartDay('2025-11-29'),
       chartDay('2026-01-03'),
       chartDay('2026-01-03'),
@@ -58,9 +58,9 @@ describe('mobile chart history', () => {
       },
     ]
     const compact = (...expanded: string[]) =>
-      compactMobileChartHistory(
+      compactCalendarChartHistory(
         records,
-        mobileChartSlots(
+        calendarChartSlots(
           chartDay('2026-09-01'),
           chartDay('2026-10-30'),
           chartDay('2026-10-30'),

@@ -338,108 +338,127 @@ test('sparse recent history keeps both range handles inside the mobile plot card
   )
 })
 
-test('calendar weeks keep estimate-only and mixed history continuous across December rollover', async ({
-  page,
-}) => {
-  await page.clock.setFixedTime(new Date('2026-12-06T22:30:00Z'))
-  await page.goto(
-    '/e2e/fixtures/group-chart-harness.html?view=charts&gestures&calendar',
-  )
-  const plot = page.locator('svg[data-chart-plot-left]')
-  const monthly = plot.getByRole('button', {
-    name: /Monthly average.*15\.11\.2026.*29\.11\.2026/,
-  })
-  await monthly.press('Enter')
-  await page.getByRole('button', { name: 'Expand month' }).press('Enter')
-  const estimatedWeek = plot.getByRole('button', {
-    name: /Estimated weekly average 86 kg.*16\.11\.2026.*22\.11\.2026/,
-  })
-  const estimatedMarker = estimatedWeek
-    .locator('..')
-    .locator('[data-visual-marker="weekly"]')
-  await expect(estimatedMarker).toHaveAttribute(
-    'fill',
-    'var(--color-panel, white)',
-  )
-  await estimatedWeek.press('Enter')
-  await expect(page.getByRole('tooltip')).toContainText(
-    'Estimated weekly average',
-  )
-  await page.getByRole('button', { name: 'Expand week' }).press('Enter')
-  await expect(
-    plot.locator(
-      '[data-series-id="one"][data-point-kind="estimated"][data-date="2026-11-16"]',
-    ),
-  ).toBeFocused()
-  await expect(
-    plot.locator(
-      '[data-series-id="one"][data-point-kind="estimated"][data-date^="2026-11-2"]',
-    ),
-  ).not.toHaveCount(0)
+for (const width of [430, 1280, 1920]) {
+  test.describe(`calendar chart at ${width}px`, () => {
+    test.use({
+      viewport: { width, height: 932 },
+      isMobile: width <= 600,
+      hasTouch: width <= 600,
+    })
+    test(`calendar weeks keep estimate-only and mixed history continuous across December rollover at ${width}px`, async ({
+      page,
+    }) => {
+      await page.clock.setFixedTime(new Date('2026-12-06T22:30:00Z'))
+      await page.goto(
+        '/e2e/fixtures/group-chart-harness.html?view=charts&gestures&calendar',
+      )
+      const plot = page.locator('svg[data-chart-plot-left]')
+      if (width <= 600) {
+        const monthly = plot.getByRole('button', {
+          name: /Monthly average.*15\.11\.2026.*29\.11\.2026/,
+        })
+        await monthly.press('Enter')
+        await page.getByRole('button', { name: 'Expand month' }).press('Enter')
+      } else {
+        await expect(
+          plot.locator('[data-visual-marker="monthly"]'),
+        ).toHaveCount(0)
+      }
+      const estimatedWeek = plot.getByRole('button', {
+        name: /Estimated weekly average 86 kg.*16\.11\.2026.*22\.11\.2026/,
+      })
+      const estimatedMarker = estimatedWeek
+        .locator('..')
+        .locator('[data-visual-marker="weekly"]')
+      await expect(estimatedMarker).toHaveAttribute(
+        'fill',
+        'var(--color-panel, white)',
+      )
+      await estimatedWeek.press('Enter')
+      await expect(page.getByRole('tooltip')).toContainText(
+        'Estimated weekly average',
+      )
+      await page.getByRole('button', { name: 'Expand week' }).press('Enter')
+      await expect(
+        plot.locator(
+          '[data-series-id="one"][data-point-kind="estimated"][data-date="2026-11-16"]',
+        ),
+      ).toBeFocused()
+      await expect(
+        plot.locator(
+          '[data-series-id="one"][data-point-kind="estimated"][data-date^="2026-11-2"]',
+        ),
+      ).not.toHaveCount(0)
 
-  const mixed = plot.getByRole('button', {
-    name: /Weekly average 73 kg.*30\.11\.2026.*06\.12\.2026/,
-  })
-  await mixed.press('Enter')
-  await page.getByRole('button', { name: 'Expand week' }).press('Enter')
-  for (const date of ['2026-11-30', '2026-12-01']) {
-    await expect(
-      plot.locator(
-        `[data-series-id="one"][data-point-kind="estimated"][data-date="${date}"]`,
-      ),
-    ).toHaveCount(1)
-  }
-  await expect(
-    plot.locator(
-      '[data-series-id="one"][data-point-kind="recorded"][data-date="2026-12-07"]',
-    ),
-  ).toHaveCount(1)
-  await expect(
-    plot.locator('[data-series-id="two"][data-point-kind="estimated"]'),
-  ).toHaveCount(1)
-  await expect(
-    plot.locator('[data-series-id="two"][data-point-kind="estimated"]'),
-  ).toHaveAttribute('data-date', '2026-12-02')
-  await expect(
-    plot.locator('[data-series-id="two"][data-point-kind="estimated"]'),
-  ).toHaveAttribute('data-value', '51')
-  const counts = await plot.evaluate((svg) => {
-    const points = svg.querySelectorAll(
-      'circle[data-chart-point][data-series-id="one"]',
-    ).length
-    const connections = svg.querySelectorAll(
-      'path[data-chart-series-id="one"][data-series$="-connection"]',
-    ).length
-    return { points, connections }
-  })
-  expect(counts.connections).toBe(counts.points - 1)
-  await expect(
-    plot
-      .locator('path[data-chart-series-id="one"][stroke-dasharray="5 3"]')
-      .first(),
-  ).toBeVisible()
-  await expect(
-    page.getByRole('slider', { name: 'Visible range end' }),
-  ).toHaveAttribute('aria-valuetext', '07.12.2026')
-  await page.getByRole('button', { name: 'Collapse history' }).click()
-  await page.getByRole('button', { name: 'Show last 1 week' }).click()
-  const clipped = plot.getByRole('button', {
-    name: /Weekly average 73 kg.*01\.12\.2026.*06\.12\.2026/,
-  })
-  await expect(clipped).toBeVisible()
-  await expect(plot.locator('[data-date="2026-11-30"]')).toHaveCount(0)
+      const mixed = plot.getByRole('button', {
+        name: /Weekly average 73 kg.*30\.11\.2026.*06\.12\.2026/,
+      })
+      await mixed.press('Enter')
+      await page.getByRole('button', { name: 'Expand week' }).press('Enter')
+      for (const date of ['2026-11-30', '2026-12-01']) {
+        await expect(
+          plot.locator(
+            `[data-series-id="one"][data-point-kind="estimated"][data-date="${date}"]`,
+          ),
+        ).toHaveCount(1)
+      }
+      await expect(
+        plot.locator(
+          '[data-series-id="one"][data-point-kind="recorded"][data-date="2026-12-07"]',
+        ),
+      ).toHaveCount(1)
+      await expect(
+        plot.locator('[data-series-id="two"][data-point-kind="estimated"]'),
+      ).toHaveCount(1)
+      await expect(
+        plot.locator('[data-series-id="two"][data-point-kind="estimated"]'),
+      ).toHaveAttribute('data-date', '2026-12-02')
+      await expect(
+        plot.locator('[data-series-id="two"][data-point-kind="estimated"]'),
+      ).toHaveAttribute('data-value', '51')
+      const counts = await plot.evaluate((svg) => {
+        const points = svg.querySelectorAll(
+          'circle[data-chart-point][data-series-id="one"]',
+        ).length
+        const connections = svg.querySelectorAll(
+          'path[data-chart-series-id="one"][data-series$="-connection"]',
+        ).length
+        return { points, connections }
+      })
+      expect(counts.connections).toBe(counts.points - 1)
+      await expect(
+        plot
+          .locator('path[data-chart-series-id="one"][stroke-dasharray="5 3"]')
+          .first(),
+      ).toBeVisible()
+      await expect(
+        page.getByRole('slider', { name: 'Visible range end' }),
+      ).toHaveAttribute('aria-valuetext', '07.12.2026')
+      await page
+        .getByRole('button', {
+          name: width <= 600 ? 'Collapse history' : 'Back to weekly averages',
+        })
+        .click()
+      await page.getByRole('button', { name: 'Show last 1 week' }).click()
+      const clipped = plot.getByRole('button', {
+        name: /Weekly average 73 kg.*01\.12\.2026.*06\.12\.2026/,
+      })
+      await expect(clipped).toBeVisible()
+      await expect(plot.locator('[data-date="2026-11-30"]')).toHaveCount(0)
 
-  await page.clock.setFixedTime(new Date('2026-12-08T12:00:00Z'))
-  await page.reload()
-  await expect(
-    page.getByRole('slider', { name: 'Visible range end' }),
-  ).toHaveAttribute('aria-valuetext', '08.12.2026')
-  await expect(
-    plot.locator('[data-series-id="one"][data-date="2026-12-08"]'),
-  ).toHaveCount(0)
-  await expect(
-    plot.locator(
-      '[data-series-id="one"][data-point-kind="recorded"][data-date="2026-12-07"]',
-    ),
-  ).toBeVisible()
-})
+      await page.clock.setFixedTime(new Date('2026-12-08T12:00:00Z'))
+      await page.reload()
+      await expect(
+        page.getByRole('slider', { name: 'Visible range end' }),
+      ).toHaveAttribute('aria-valuetext', '08.12.2026')
+      await expect(
+        plot.locator('[data-series-id="one"][data-date="2026-12-08"]'),
+      ).toHaveCount(0)
+      await expect(
+        plot.locator(
+          '[data-series-id="one"][data-point-kind="recorded"][data-date="2026-12-07"]',
+        ),
+      ).toBeVisible()
+    })
+  })
+}
