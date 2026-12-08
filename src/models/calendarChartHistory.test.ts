@@ -3,6 +3,7 @@ import { chartDay } from './compressedChartTimeline'
 import {
   compactCalendarChartHistory,
   calendarChartSlots,
+  calendarChartSummary,
 } from './calendarChartHistory'
 
 const point = (date: string, value: number, estimated = false) => ({
@@ -38,6 +39,23 @@ describe('mobile chart history', () => {
     })
     for (let i = 1; i < slots.length; i++)
       expect(slots[i].start).toBe(slots[i - 1].end + 1)
+  })
+
+  it('uses the standard monthly tooltip for a summary of interpolated days', () => {
+    const [summary] = calendarChartSummary(
+      [point('2026-11-02', 70, true), point('2026-11-03', 74, true)],
+      {
+        weeklySummary: 'month:2026-11-01',
+        weeklyStart: '2026-11-02',
+        weeklyEnd: '2026-11-29',
+        monthlySummary: true,
+      },
+    )
+    expect(summary).toMatchObject({
+      estimated: true,
+      value: 72,
+      markerLabel: 'Monthly average 72 kg · 02.11.2026 – 29.11.2026',
+    })
   })
 
   it('averages distinct actuals and collapses even singleton weeks', () => {

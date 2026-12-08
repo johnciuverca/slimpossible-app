@@ -89,8 +89,7 @@ export function calendarChartSummary(
     sample.reduce((sum, point) => sum + point.value, 0) / sample.length
   const dateRange = `${formatChartDate(summary.weeklyStart)} – ${formatChartDate(summary.weeklyEnd)}`
   const period = summary.monthlySummary ? 'Monthly' : 'Weekly'
-  const kind = estimated ? 'Estimated ' + period.toLowerCase() : period
-  const tooltip = `${kind} average ${weight.format(value)} kg · ${dateRange}`
+  const tooltip = `${period} average ${weight.format(value)} kg · ${dateRange}`
   return [
     {
       ...summary,

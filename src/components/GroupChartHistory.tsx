@@ -463,7 +463,7 @@ export function GroupChartHistory({
                         mobileAllMembers={!selectedKey}
                         showRangeSummary={false}
                         title="Weight (kg) — shared group history"
-                        description={`Each member is plotted at their actual shared weight in kilograms. Daily points represent shared dates and lines connect consecutive days. ${calendarCharts ? 'The current Monday–Sunday week stays daily through today. Older weeks expand to days. Hollow markers show estimates.' : 'The latest 7 calendar dates stay detailed. Activate older weekly averages to see daily points.'}${mobileCharts ? ' Older months expand to weeks.' : ''}${compactOverview ? '' : ' The Records tab provides exact shared weights and labels estimates between them.'}`}
+                        description={`Each member is plotted at their actual shared weight in kilograms. Daily points represent shared dates and lines connect consecutive days. ${calendarCharts ? 'The current Monday–Sunday week stays daily through today. Older weeks expand to days. Hollow daily markers show estimates.' : 'The latest 7 calendar dates stay detailed. Activate older weekly averages to see daily points.'}${mobileCharts ? ' Older months expand to weeks.' : ''}${compactOverview ? '' : ' The Records tab provides exact shared weights and labels estimates between them.'}`}
                         yLabel="Weight (kg)"
                         min={min}
                         max={max}

@@ -276,6 +276,10 @@ test('phone Charts expands monthly squares into weekly circles and daily points'
   const square = plot.locator('rect[data-visual-marker="monthly"]')
   await expect(square).toHaveCount(1)
   await expect(square).toHaveAttribute('rx', '3')
+  await expect(square).toHaveAttribute(
+    'fill',
+    (await square.getAttribute('stroke'))!,
+  )
   const squareBounds = (await square.boundingBox())!
   const weeklyCircle = plot
     .locator('circle[data-visual-marker="weekly"]')
@@ -365,18 +369,18 @@ for (const width of [430, 1280, 1920]) {
         ).toHaveCount(0)
       }
       const estimatedWeek = plot.getByRole('button', {
-        name: /Estimated weekly average 86 kg.*16\.11\.2026.*22\.11\.2026/,
+        name: /^Weekly average 86 kg.*16\.11\.2026.*22\.11\.2026/,
       })
       const estimatedMarker = estimatedWeek
         .locator('..')
         .locator('[data-visual-marker="weekly"]')
       await expect(estimatedMarker).toHaveAttribute(
         'fill',
-        'var(--color-panel, white)',
+        (await estimatedMarker.getAttribute('stroke'))!,
       )
       await estimatedWeek.press('Enter')
       await expect(page.getByRole('tooltip')).toContainText(
-        'Estimated weekly average',
+        'Weekly average 86 kg',
       )
       await page.getByRole('button', { name: 'Expand week' }).press('Enter')
       await expect(
@@ -396,11 +400,14 @@ for (const width of [430, 1280, 1920]) {
       await mixed.press('Enter')
       await page.getByRole('button', { name: 'Expand week' }).press('Enter')
       for (const date of ['2026-11-30', '2026-12-01']) {
+        const daily = plot.locator(
+          `[data-series-id="one"][data-point-kind="estimated"][data-date="${date}"]`,
+        )
+        await expect(daily).toHaveCount(1)
+        await expect(daily).toHaveAccessibleName(/^Estimated weight/)
         await expect(
-          plot.locator(
-            `[data-series-id="one"][data-point-kind="estimated"][data-date="${date}"]`,
-          ),
-        ).toHaveCount(1)
+          daily.locator('..').locator('[data-visual-marker="daily"]'),
+        ).toHaveAttribute('fill', 'var(--color-panel, white)')
       }
       await expect(
         plot.locator(
@@ -427,10 +434,10 @@ for (const width of [430, 1280, 1920]) {
       })
       expect(counts.connections).toBe(counts.points - 1)
       await expect(
-        plot
-          .locator('path[data-chart-series-id="one"][stroke-dasharray="5 3"]')
-          .first(),
-      ).toBeVisible()
+        plot.locator(
+          'path[data-chart-series-id][data-series$="-connection"][stroke-dasharray]',
+        ),
+      ).toHaveCount(0)
       await expect(
         page.getByRole('slider', { name: 'Visible range end' }),
       ).toHaveAttribute('aria-valuetext', '07.12.2026')

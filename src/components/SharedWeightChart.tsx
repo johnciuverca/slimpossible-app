@@ -1511,9 +1511,7 @@ export function SharedWeightChart({
                     strokeWidth="3"
                     strokeLinejoin="round"
                     strokeDasharray={
-                      item.dashed || (calendarHistory && estimated)
-                        ? '5 3'
-                        : undefined
+                      item.dashed && !calendarHistory ? '5 3' : undefined
                     }
                   >
                     {item.title ? <title>{item.title}</title> : null}
@@ -1529,6 +1527,7 @@ export function SharedWeightChart({
                 )
                 .map(({ point, index }) => {
                   const pointId = `series:${item.id}:${point.date}:${index}`
+                  const estimatedDaily = point.estimated && !point.weeklySummary
                   const labelPosition = valueLabelPosition(
                     pointId,
                     seriesLabelX(point),
@@ -1547,11 +1546,7 @@ export function SharedWeightChart({
                           width={summaryMarkerRadius * 2}
                           height={summaryMarkerRadius * 2}
                           rx="3"
-                          fill={
-                            point.estimated
-                              ? 'var(--color-panel, white)'
-                              : item.color
-                          }
+                          fill={item.color}
                           stroke={item.color}
                           strokeWidth="2"
                           aria-hidden="true"
@@ -1564,7 +1559,7 @@ export function SharedWeightChart({
                           cy={y(point.value)}
                           r={point.weeklySummary ? summaryMarkerRadius : 3}
                           fill={
-                            point.estimated
+                            estimatedDaily
                               ? 'var(--color-panel, white)'
                               : item.color
                           }
@@ -1598,14 +1593,14 @@ export function SharedWeightChart({
                         fill={
                           compactOlderHistory
                             ? 'transparent'
-                            : point.estimated
+                            : estimatedDaily
                               ? 'var(--color-panel, white)'
                               : item.color
                         }
                         stroke={
                           compactOlderHistory
                             ? 'transparent'
-                            : point.estimated
+                            : estimatedDaily
                               ? item.color
                               : 'var(--color-panel, white)'
                         }
@@ -1615,14 +1610,14 @@ export function SharedWeightChart({
                             ? 'monthly-summary'
                             : point.weeklySummary
                               ? 'weekly-summary'
-                              : point.estimated
+                              : estimatedDaily
                                 ? 'estimated'
                                 : 'recorded'
                         }
                         data-weekly-summary={point.weeklySummary}
                         data-series-id={item.id}
                         data-chart-point-id={pointId}
-                        opacity={point.estimated ? 0.72 : 1}
+                        opacity={estimatedDaily ? 0.72 : 1}
                         data-date={point.date}
                         data-value={point.value}
                         aria-label={point.markerLabel}
