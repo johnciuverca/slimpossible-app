@@ -14,6 +14,7 @@ import {
   slotIndex,
 } from '../models/compressedChartTimeline'
 import { compactWeeklyHistory } from '../models/weeklyChartHistory'
+import { useChartTouchRange } from './useChartTouchRange'
 import { sharedChartAxisTickPx, sharedChartTheme } from './sharedChartTheme'
 
 export type SharedChartPoint = {
@@ -99,6 +100,7 @@ export function SharedWeightChart({
   compactOverview = false,
   overviewPresentation = false,
   showRangeSummary = true,
+  touchDateNavigation = false,
   compactOverviewTitle = 'Group progress',
   compactOverviewHeadingId,
   rangeSummaryLabel = 'Actual change',
@@ -129,6 +131,7 @@ export function SharedWeightChart({
   compactOverview?: boolean
   overviewPresentation?: boolean
   showRangeSummary?: boolean
+  touchDateNavigation?: boolean
   compactOverviewTitle?: string
   compactOverviewHeadingId?: string
   rangeSummaryLabel?: string
@@ -676,6 +679,20 @@ export function SharedWeightChart({
       window.removeEventListener('resize', updatePosition)
     }
   }, [activePointId, selectedRange, selectedPreset, expandedWeeks])
+  const touchRangeHandlers = useChartTouchRange({
+    enabled: touchDateNavigation && lastDay > firstDay,
+    range: { start: startDay, end: endDay },
+    bounds: { start: firstDay, end: lastDay },
+    onChange: (range) => {
+      setSelectedRange(range)
+      setSelectedPreset('custom')
+    },
+    onGestureStart: () => {
+      setHoveredPointId(null)
+      setFocusedPointId(null)
+      setSelectedPoint(null)
+    },
+  })
   if (!plotted.length) return null
   let yMinimum = min
   let yMaximum = max
@@ -1280,6 +1297,12 @@ export function SharedWeightChart({
           }
           className={chartClassName}
           viewBox={chartViewBox}
+          {...touchRangeHandlers}
+          style={
+            touchDateNavigation && lastDay > firstDay
+              ? { touchAction: 'pan-y' }
+              : undefined
+          }
           data-chart-plot-left={chartLeft}
           data-chart-plot-right={chartRight}
           data-chart-plot-top={chartTop}
@@ -1765,6 +1788,18 @@ export function SharedWeightChart({
           {formatChartDate(dateAtDay(startDay))} –{' '}
           {formatChartDate(dateAtDay(endDay))}
         </output>
+        {touchDateNavigation && selectedPreset === 'custom' ? (
+          <button
+            type="button"
+            className={`${presetClass(false)} min-h-11 px-3`}
+            onClick={() => {
+              choosePreset('all', firstDay)
+              document.getElementById(`${rangeId}-start`)?.focus()
+            }}
+          >
+            Reset zoom
+          </button>
+        ) : null}
         <div
           className={sharedChartTheme.spacing.sliderTrackClass}
           role="group"
