@@ -20,6 +20,7 @@ import {
   mobileChartSummary,
 } from '../models/mobileChartHistory'
 import { compactWeeklyHistory } from '../models/weeklyChartHistory'
+import { useCompactChartLayout } from './useCompactChartLayout'
 import { useChartTouchRange } from './useChartTouchRange'
 import { sharedChartAxisTickPx, sharedChartTheme } from './sharedChartTheme'
 
@@ -169,30 +170,11 @@ export function SharedWeightChart({
     points = []
     labelSeriesExtremesOnly = labelExtremesOnly
   }
-  const [compactFitLayout, setCompactFitLayout] = useState(
-    () =>
-      fitContainer && typeof window !== 'undefined' && window.innerWidth <= 600,
-  )
+  const compactLayout = useCompactChartLayout(fitContainer)
   const [overviewViewBox, setOverviewViewBox] = useState({
     width: 760,
     height: 300,
   })
-  useEffect(() => {
-    if (!fitContainer) {
-      setCompactFitLayout(false)
-      return
-    }
-    const media = window.matchMedia?.('(max-width: 600px)')
-    const update = () =>
-      setCompactFitLayout(media?.matches ?? window.innerWidth <= 600)
-    update()
-    if (media) {
-      media.addEventListener('change', update)
-      return () => media.removeEventListener('change', update)
-    }
-    window.addEventListener('resize', update)
-    return () => window.removeEventListener('resize', update)
-  }, [fitContainer])
   useEffect(() => {
     if (!useOverviewPresentation || !fitContainer) return
     const plot = plotRef.current
@@ -219,7 +201,6 @@ export function SharedWeightChart({
       window.removeEventListener('resize', update)
     }
   }, [useOverviewPresentation, fitContainer])
-  const compactLayout = fitContainer && compactFitLayout
   const mobileHistory = compactLayout && mobileHistoryToday !== undefined
   const sparseLabels = mobileHistory && mobileAllMembers
   const chartAxisTickPx = useOverviewPresentation
@@ -382,25 +363,29 @@ export function SharedWeightChart({
     const weekStart = origin.slice(separator + 1)
     const expandedPoint = Array.from(
       plotRef.current?.querySelectorAll<SVGCircleElement>(
-        '[data-point-kind="recorded"], [data-point-kind="weekly-summary"]',
+        '[data-point-kind="recorded"], [data-point-kind="estimated"], [data-point-kind="weekly-summary"]',
       ) ?? [],
-    ).find((point) => {
-      const date = point.dataset.date
-      const period = expandedPeriod.current
-      if (period)
-        return (
-          point.dataset.seriesId === period.seriesId &&
-          date &&
-          date >= period.start &&
-          date <= period.end
-        )
-      return (
-        point.dataset.pointKind === 'recorded' &&
-        point.dataset.seriesId === seriesId &&
-        date &&
-        monday(day(date)) === day(weekStart)
+    )
+      .sort((a, b) =>
+        (a.dataset.date ?? '').localeCompare(b.dataset.date ?? ''),
       )
-    })
+      .find((point) => {
+        const date = point.dataset.date
+        const period = expandedPeriod.current
+        if (period)
+          return (
+            point.dataset.seriesId === period.seriesId &&
+            date &&
+            date >= period.start &&
+            date <= period.end
+          )
+        return (
+          point.dataset.pointKind === 'recorded' &&
+          point.dataset.seriesId === seriesId &&
+          date &&
+          monday(day(date)) === day(weekStart)
+        )
+      })
     ;(
       expandedPoint ??
       rangeControlsRef.current?.querySelector<HTMLButtonElement>(
@@ -435,7 +420,10 @@ export function SharedWeightChart({
     ...sourceSeries.flatMap((item) => item.points),
   ]
   const firstDay = Math.min(...plotted.map((point) => day(point.date)))
-  const lastDay = Math.max(...plotted.map((point) => day(point.date)))
+  const lastDay =
+    mobileHistory && mobileHistoryToday
+      ? day(mobileHistoryToday)
+      : Math.max(...plotted.map((point) => day(point.date)))
   const oneWeekStart = Math.max(firstDay, lastDay - 6)
   const twoWeekStart = Math.max(firstDay, lastDay - 13)
   const oneMonthStart = Math.max(firstDay, shiftMonths(lastDay, 1))
@@ -564,36 +552,31 @@ export function SharedWeightChart({
           inRange(point.weeklyEnd)
         )
           return [point]
-        const sourceActuals =
+        const inPeriod =
           sourceSeries
             .find((source) => source.id === item.id)
             ?.points.filter(
               (sourcePoint) =>
-                !sourcePoint.estimated &&
+                (mobileHistory || !sourcePoint.estimated) &&
                 !sourcePoint.weeklySummary &&
                 sourcePoint.date >= point.weeklyStart! &&
                 sourcePoint.date <= point.weeklyEnd! &&
                 inRange(sourcePoint.date),
             ) ?? []
-        const visibleActualDates = new Set(
-          sourceActuals.map((sourcePoint) => sourcePoint.date),
-        )
         if (mobileHistory) {
-          const distinctActuals = Array.from(
-            new Map(sourceActuals.map((point) => [point.date, point])).values(),
-          )
-          return mobileChartSummary(distinctActuals, {
+          return mobileChartSummary(inPeriod, {
             weeklySummary: point.weeklySummary,
             weeklyStart: dateAtDay(Math.max(startDay, day(point.weeklyStart))),
             weeklyEnd: dateAtDay(Math.min(endDay, day(point.weeklyEnd))),
             monthlySummary: point.monthlySummary,
           })
         }
+        const visibleActualDates = new Set(
+          inPeriod.map((sourcePoint) => sourcePoint.date),
+        )
         if (visibleActualDates.size === 1) {
           const onlyDate = visibleActualDates.values().next().value
-          return sourceActuals.filter(
-            (sourcePoint) => sourcePoint.date === onlyDate,
-          )
+          return inPeriod.filter((sourcePoint) => sourcePoint.date === onlyDate)
         }
         return [
           {
@@ -1517,7 +1500,11 @@ export function SharedWeightChart({
                     stroke={item.color}
                     strokeWidth="3"
                     strokeLinejoin="round"
-                    strokeDasharray={item.dashed ? '5 3' : undefined}
+                    strokeDasharray={
+                      item.dashed || (mobileHistory && estimated)
+                        ? '5 3'
+                        : undefined
+                    }
                   >
                     {item.title ? <title>{item.title}</title> : null}
                   </path>
@@ -1550,7 +1537,11 @@ export function SharedWeightChart({
                           width={summaryMarkerRadius * 2}
                           height={summaryMarkerRadius * 2}
                           rx="3"
-                          fill={item.color}
+                          fill={
+                            point.estimated
+                              ? 'var(--color-panel, white)'
+                              : item.color
+                          }
                           stroke={item.color}
                           strokeWidth="2"
                           aria-hidden="true"

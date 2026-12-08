@@ -2,6 +2,7 @@ import type {
   SharedChartPoint,
   SharedChartSeries,
 } from '../components/SharedWeightChart'
+import { provisionalWeekDates } from './provisionalGroupLeader'
 import { formatChartDate } from './chartDate'
 import { chartDate, chartDay, type ChartSlot } from './compressedChartTimeline'
 
@@ -14,26 +15,31 @@ export function mobileChartSlots(
   today: number,
   expanded: ReadonlySet<string>,
 ): MobileSlot[] {
-  const cutoff = today - 6
+  const cutoff = chartDay(
+    provisionalWeekDates(chartDate(today)).currentWeekStart,
+  )
   const currentMonth = chartDate(today).slice(0, 7)
   const slots: MobileSlot[] = []
-  for (let start = first; start <= last;) {
-    const date = chartDate(start)
-    const month = date.slice(0, 7)
-    const nextMonth = new Date(start * 86400000)
-    nextMonth.setUTCDate(1)
+  const visibleLast = Math.min(last, today)
+  for (let start = first; start <= visibleLast;) {
+    const { currentWeekStart, currentWeekEnd } = provisionalWeekDates(
+      chartDate(start),
+    )
+    const sunday = chartDay(currentWeekEnd)
+    // Keep a Monday–Sunday week intact. Its Sunday selects its parent month.
+    const month = currentWeekEnd.slice(0, 7)
+    const nextMonth = new Date(`${month}-01T00:00:00Z`)
     nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1)
     const monthEnd = nextMonth.getTime() / 86400000 - 1
+    const lastSunday = monthEnd - new Date(monthEnd * 86400000).getUTCDay()
     const monthKey = `month:${month}-01`
-    const weekday = (new Date(start * 86400000).getUTCDay() + 6) % 7
-    const weekStart = Math.max(start - weekday, chartDay(`${month}-01`))
-    const weekKey = `week:${chartDate(weekStart)}`
+    const weekKey = `week:${currentWeekStart}`
     let slot: MobileSlot = { start, end: start, weekly: false }
     if (start < cutoff) {
       if (month < currentMonth && !expanded.has(monthKey)) {
         slot = {
           start,
-          end: Math.min(last, cutoff - 1, monthEnd),
+          end: Math.min(visibleLast, cutoff - 1, lastSunday),
           weekly: true,
           period: 'month',
           key: monthKey,
@@ -41,7 +47,7 @@ export function mobileChartSlots(
       } else if (!expanded.has(weekKey)) {
         slot = {
           start,
-          end: Math.min(last, cutoff - 1, monthEnd, start + 6 - weekday),
+          end: Math.min(visibleLast, sunday),
           weekly: true,
           period: 'week',
           key: weekKey,
@@ -57,7 +63,7 @@ export function mobileChartSlots(
 const weight = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
 
 export function mobileChartSummary(
-  actuals: SharedChartPoint[],
+  points: SharedChartPoint[],
   summary: {
     weeklySummary: string
     weeklyStart: string
@@ -65,15 +71,30 @@ export function mobileChartSummary(
     monthlySummary?: boolean
   },
 ): SharedChartPoint[] {
-  if (actuals.length < 2) return actuals
+  const byDate = new Map<string, SharedChartPoint>()
+  for (const point of points) {
+    if (
+      !byDate.has(point.date) ||
+      (byDate.get(point.date)?.estimated && !point.estimated)
+    )
+      byDate.set(point.date, point)
+  }
+  const unique = [...byDate.values()]
+  if (!unique.length) return []
+  const actuals = unique.filter((point) => !point.estimated)
+  const estimated = actuals.length === 0
+  const sample = estimated ? unique : actuals
   const value =
-    actuals.reduce((sum, point) => sum + point.value, 0) / actuals.length
+    sample.reduce((sum, point) => sum + point.value, 0) / sample.length
   const dateRange = `${formatChartDate(summary.weeklyStart)} – ${formatChartDate(summary.weeklyEnd)}`
-  const tooltip = `${summary.monthlySummary ? 'Monthly' : 'Weekly'} average ${weight.format(value)} kg · ${dateRange}`
+  const period = summary.monthlySummary ? 'Monthly' : 'Weekly'
+  const kind = estimated ? 'Estimated ' + period.toLowerCase() : period
+  const tooltip = `${kind} average ${weight.format(value)} kg · ${dateRange}`
   return [
     {
       ...summary,
-      date: actuals[0].date,
+      date: sample[0].date,
+      estimated,
       value,
       title: tooltip,
       tooltip,
@@ -102,12 +123,12 @@ export function compactMobileChartHistory(
         const point = byDate.get(slot.start)
         return point ? [point] : []
       }
-      const actuals: SharedChartPoint[] = []
+      const plottedPoints: SharedChartPoint[] = []
       for (let date = slot.start; date <= slot.end; date++) {
         const point = byDate.get(date)
-        if (point && !point.estimated) actuals.push(point)
+        if (point) plottedPoints.push(point)
       }
-      return mobileChartSummary(actuals, {
+      return mobileChartSummary(plottedPoints, {
         weeklySummary: slot.key,
         weeklyStart: chartDate(slot.start),
         weeklyEnd: chartDate(slot.end),

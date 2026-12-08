@@ -13,7 +13,7 @@ const point = (date: string, value: number, estimated = false) => ({
 })
 
 describe('mobile chart history', () => {
-  it('keeps seven calendar days daily across a year rollover and splits weeks at month edges', () => {
+  it('keeps the active week daily across a year rollover without splitting a week', () => {
     const slots = mobileChartSlots(
       chartDay('2025-11-29'),
       chartDay('2026-01-03'),
@@ -21,10 +21,10 @@ describe('mobile chart history', () => {
       new Set(['month:2025-11-01', 'month:2025-12-01']),
     )
     expect(
-      slots.slice(-7).map(({ start, end, period }) => [start, end, period]),
+      slots.slice(-6).map(({ start, end, period }) => [start, end, period]),
     ).toEqual(
-      Array.from({ length: 7 }, (_, index) => {
-        const date = chartDay('2025-12-28') + index
+      Array.from({ length: 6 }, (_, index) => {
+        const date = chartDay('2025-12-29') + index
         return [date, date, undefined]
       }),
     )
@@ -40,7 +40,7 @@ describe('mobile chart history', () => {
       expect(slots[i].start).toBe(slots[i - 1].end + 1)
   })
 
-  it('averages only distinct actuals, expands month then week, and leaves singleton actuals intact', () => {
+  it('averages distinct actuals and collapses even singleton weeks', () => {
     const records = [
       {
         id: 'one',
@@ -70,14 +70,14 @@ describe('mobile chart history', () => {
     expect(compact()[0]).toMatchObject({
       monthlySummary: true,
       value: 82,
-      weeklyEnd: '2026-09-30',
+      weeklyEnd: '2026-09-27',
     })
     expect(compact('month:2026-09-01')[0]).toMatchObject({
       monthlySummary: false,
       value: 81,
       weeklyEnd: '2026-09-06',
     })
-    const daily = compact('month:2026-09-01', 'week:2026-09-01')
+    const daily = compact('month:2026-09-01', 'week:2026-08-31')
     expect(daily.map(({ date }) => date)).toEqual([
       '2026-09-01',
       '2026-09-02',
