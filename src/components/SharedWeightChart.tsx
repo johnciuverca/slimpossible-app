@@ -2,6 +2,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -375,8 +376,13 @@ export function SharedWeightChart({
     )?.focus()
   }, [restoreWeeklyFocus, expandedWeeks])
   const sourceSeries = series
-  if (compactOlderHistory)
-    series = compactWeeklyHistory(sourceSeries, expandedWeeks)
+  series = useMemo(
+    () =>
+      compactOlderHistory
+        ? compactWeeklyHistory(sourceSeries, expandedWeeks)
+        : sourceSeries,
+    [compactOlderHistory, sourceSeries, expandedWeeks],
+  )
   const activatePoint = (point: SharedChartPoint, seriesId?: string) => {
     if (point.weeklySummary) {
       expandedOriginRef.current = point.weeklySummary
@@ -428,9 +434,13 @@ export function SharedWeightChart({
       .filter((point) => !point.estimated)
       .map((point) => day(point.date)),
   )
-  const fullSlots = compactOlderHistory
-    ? compressedChartSlots(firstDay, lastDay, newestRecorded, expandedWeeks)
-    : []
+  const fullSlots = useMemo(
+    () =>
+      compactOlderHistory
+        ? compressedChartSlots(firstDay, lastDay, newestRecorded, expandedWeeks)
+        : [],
+    [compactOlderHistory, firstDay, lastDay, newestRecorded, expandedWeeks],
+  )
   const displaySlots = fullSlots.filter(
     (slot) => slot.end >= startDay && slot.start <= endDay,
   )

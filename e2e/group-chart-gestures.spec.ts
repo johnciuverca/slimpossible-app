@@ -200,3 +200,61 @@ test('plot claims two touches and leaves vertical and outside gestures to Safari
   })
   await expect(page.getByRole('button', { name: 'Reset zoom' })).toBeVisible()
 })
+
+test('pinch settles around a date boundary and keeps the final input', async ({
+  page,
+}) => {
+  await page.goto('/e2e/fixtures/group-chart-harness.html?view=charts&gestures')
+  const plot = page.locator('svg[data-chart-plot-left]')
+  const spans = await plot.evaluate(async (element) => {
+    const rect = element.getBoundingClientRect()
+    const readSpan = () => {
+      const start = document.querySelector('[aria-label="Visible range start"]')
+      const end = document.querySelector('[aria-label="Visible range end"]')
+      return (
+        Number(end?.getAttribute('aria-valuenow')) -
+        Number(start?.getAttribute('aria-valuenow'))
+      )
+    }
+    const before = readSpan()
+    function send(type: string, separation: number) {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      const touches =
+        type === 'touchend'
+          ? []
+          : [-1, 1].map((side, identifier) => ({
+              identifier,
+              target: element,
+              clientX: rect.left + rect.width / 2 + (side * separation) / 2,
+              clientY: rect.top + 110,
+            }))
+      Object.defineProperty(event, 'touches', { value: touches })
+      element.dispatchEvent(event)
+    }
+    const frame = () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      })
+    send('touchstart', 80)
+    send('touchmove', (80 * before) / 40)
+    send('touchmove', (80 * before) / 35.4)
+    const beforeFrame = readSpan()
+    await frame()
+    const settled = readSpan()
+    send('touchmove', (80 * before) / 35.6)
+    await frame()
+    const jitter = readSpan()
+    send('touchmove', (80 * before) / 35.9)
+    send('touchend', 0)
+    await frame()
+    const final = readSpan()
+    return { beforeFrame, before, settled, jitter, final }
+  })
+  expect(spans).toEqual({
+    before: 59,
+    beforeFrame: 59,
+    settled: 35,
+    jitter: 35,
+    final: 36,
+  })
+})
