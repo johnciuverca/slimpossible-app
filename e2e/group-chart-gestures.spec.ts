@@ -272,9 +272,17 @@ test('phone Charts expands monthly squares into weekly circles and daily points'
   const month = plot.getByRole('button', {
     name: /Monthly average.*01\.09\.2026.*30\.09\.2026/,
   })
-  await expect(plot.locator('rect[data-visual-marker="monthly"]')).toHaveCount(
-    1,
-  )
+  const square = plot.locator('rect[data-visual-marker="monthly"]')
+  await expect(square).toHaveCount(1)
+  await expect(square).toHaveAttribute('rx', '3')
+  const squareBounds = (await square.boundingBox())!
+  const weeklyCircle = plot
+    .locator('circle[data-visual-marker="weekly"]')
+    .first()
+  const circleBounds = (await weeklyCircle.boundingBox())!
+  expect(squareBounds.width).toBeCloseTo(circleBounds.width, 1)
+  expect(squareBounds.height).toBeCloseTo(circleBounds.height, 1)
+  expect((await month.boundingBox())!.width).toBeGreaterThanOrEqual(44)
   await expect(plot.locator('text[data-chart-series-id]')).toHaveCount(0)
   await expect
     .poll(() => plot.locator('[data-chart-date-tick]').count())

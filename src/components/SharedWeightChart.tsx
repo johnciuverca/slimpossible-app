@@ -23,6 +23,8 @@ import { compactWeeklyHistory } from '../models/weeklyChartHistory'
 import { useChartTouchRange } from './useChartTouchRange'
 import { sharedChartAxisTickPx, sharedChartTheme } from './sharedChartTheme'
 
+const summaryMarkerRadius = 7
+
 export type SharedChartPoint = {
   date: string
   value: number
@@ -1543,10 +1545,10 @@ export function SharedWeightChart({
                     <g key={`${point.date}-${index}`}>
                       {point.monthlySummary ? (
                         <rect
-                          x={x(point.date) - 8}
-                          y={y(point.value) - 8}
-                          width="16"
-                          height="16"
+                          x={x(point.date) - summaryMarkerRadius}
+                          y={y(point.value) - summaryMarkerRadius}
+                          width={summaryMarkerRadius * 2}
+                          height={summaryMarkerRadius * 2}
                           rx="3"
                           fill={item.color}
                           stroke={item.color}
@@ -1559,7 +1561,7 @@ export function SharedWeightChart({
                         <circle
                           cx={x(point.date)}
                           cy={y(point.value)}
-                          r={point.weeklySummary ? 7 : 3}
+                          r={point.weeklySummary ? summaryMarkerRadius : 3}
                           fill={
                             point.estimated
                               ? 'var(--color-panel, white)'
