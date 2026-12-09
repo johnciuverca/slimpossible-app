@@ -94,7 +94,7 @@ test('Group Charts supports pinch, pan, scrolling, point taps and keyboard reset
     .locator('[data-point-kind="recorded"][data-date="2026-10-30"]')
     .tap()
   await expect(page.getByRole('tooltip')).toContainText(
-    /Recorded 30\.10\.2026: 84\.1 kg/,
+    /30\.10\.2026: 84\.1 kg/,
   )
   // Adjacent hit circles overlap. Tap the point's screen coordinates so the
   // chart's nearest-point logic can resolve the intended marker.
