@@ -265,12 +265,12 @@ export function AppLayout({ children }: AppLayoutProps) {
           <main
             className="app-shell-main mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-6 px-4 py-7 sm:px-8 sm:py-10"
             onFocusCapture={({ target }) => {
-              const header = headerRef.current
+              const header = headerRef.current?.getBoundingClientRect()
               if (
                 signedIn &&
                 header &&
-                target.getBoundingClientRect().top <
-                  header.getBoundingClientRect().bottom
+                header.top <= 0 &&
+                target.getBoundingClientRect().top < header.bottom
               ) {
                 target.scrollIntoView({ block: 'start', inline: 'nearest' })
               }
