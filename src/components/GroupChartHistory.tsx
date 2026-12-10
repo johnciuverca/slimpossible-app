@@ -499,7 +499,8 @@ export function GroupChartHistory({
                               markerLabel: `Recorded weight for ${member.label} on ${formatChartDate(point.date)}`,
                               tooltip: (
                                 <>
-                                  {member.label} —
+                                  {member.label}
+                                  {' — '}
                                   <span className="whitespace-nowrap">
                                     {formatChartDate(point.date)}:{' '}
                                     {formatWeight(point.weightKg)} kg
