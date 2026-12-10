@@ -297,9 +297,28 @@ body {
   margin-left: -0.75rem;
 }
 
-.record-weight-actions > button {
+.record-weight-action-buttons > button {
   position: relative;
   top: 0.5rem;
+}
+
+.record-weight-sharing-destination {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) and (min-height: 501px) {
+  .record-weight-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.75rem;
+  }
+
+  .record-weight-sharing-destination {
+    text-align: right;
+    transform: translateY(0.5rem);
+  }
 }
 
 .record-weight-actions {
@@ -364,7 +383,14 @@ body {
   display: none;
 }
 
+.record-weight-dialog[data-compact-viewport]
+  .record-weight-sharing-destination {
+  text-align: center;
+  transform: none;
+}
+
 .record-weight-dialog[data-compact-viewport] .record-weight-actions {
+  display: block;
   position: sticky;
   bottom: -1.25rem;
   z-index: 10;
