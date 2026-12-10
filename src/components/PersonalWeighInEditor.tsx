@@ -61,6 +61,13 @@ export function PersonalWeighInEditor({
         ? 'dirty'
         : null,
   )
+  const selectedGroupNames = groups
+    .filter(({ id }) => values.sharedChallengeIds.includes(id))
+    .map(({ name }) => name)
+  const sharingDestination = selectedGroupNames.length
+    ? `Will share with ${selectedGroupNames.join(', ')}`
+    : 'Private weigh-in'
+
   function toggleGroup(id: string, selected: boolean) {
     onChange(
       'sharedChallengeIds',
@@ -203,23 +210,32 @@ export function PersonalWeighInEditor({
         <div
           className={
             compactMobile
-              ? 'record-weight-actions sticky bottom-[-1.25rem] z-10 -mx-5 mt-1 flex flex-wrap gap-3 border-t border-line bg-panel px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+1rem)]'
-              : 'record-weight-actions flex flex-wrap gap-3'
+              ? 'record-weight-actions sticky bottom-[-1.25rem] z-10 -mx-5 mt-1 border-t border-line bg-panel px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+1rem)]'
+              : 'record-weight-actions'
           }
         >
-          <Button disabled={isSaving} type="submit">
-            {isSaving ? 'Saving…' : submitLabel}
-          </Button>
-          {onCancel ? (
-            <Button
-              disabled={isSaving}
-              onClick={onCancel}
-              type="button"
-              variant="secondary"
-            >
-              Cancel edit
+          <p
+            aria-label="Sharing destination"
+            className="record-weight-sharing-destination text-sm text-ink-muted"
+            role="status"
+          >
+            {sharingDestination}
+          </p>
+          <div className="record-weight-action-buttons flex flex-wrap justify-center gap-3">
+            <Button disabled={isSaving} type="submit">
+              {isSaving ? 'Saving…' : submitLabel}
             </Button>
-          ) : null}
+            {onCancel ? (
+              <Button
+                disabled={isSaving}
+                onClick={onCancel}
+                type="button"
+                variant="secondary"
+              >
+                Cancel edit
+              </Button>
+            ) : null}
+          </div>
         </div>
       </div>
     </form>
