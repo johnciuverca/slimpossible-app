@@ -4,6 +4,11 @@ test.use({
   viewport: { width: 430, height: 932 },
   isMobile: true,
   hasTouch: true,
+  timezoneId: 'UTC',
+})
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-10-30T12:00:00Z'))
 })
 
 test('Group Charts supports pinch, pan, scrolling, point taps and keyboard reset', async ({
@@ -89,7 +94,7 @@ test('Group Charts supports pinch, pan, scrolling, point taps and keyboard reset
     .locator('[data-point-kind="recorded"][data-date="2026-10-30"]')
     .tap()
   await expect(page.getByRole('tooltip')).toContainText(
-    /Recorded 30\.10\.2026: 84\.1 kg/,
+    /30\.10\.2026: 84\.1 kg/,
   )
   // Adjacent hit circles overlap. Tap the point's screen coordinates so the
   // chart's nearest-point logic can resolve the intended marker.
@@ -105,13 +110,13 @@ test('Group Charts supports pinch, pan, scrolling, point taps and keyboard reset
     /Estimated 28\.10\.2026: 84\.3 kg/,
   )
 
-  const weekly = plot.locator('[data-weekly-summary]').first()
+  const weekly = plot.locator('[data-point-kind="weekly-summary"]').first()
   await weekly.tap()
   await expect(page.getByRole('tooltip')).toContainText(/Weekly average .* kg/)
   await expect(page.getByRole('button', { name: 'Expand week' })).toBeVisible()
   await page.getByRole('button', { name: 'Expand week' }).tap()
   await expect(
-    page.getByRole('button', { name: 'Back to weekly averages' }),
+    page.getByRole('button', { name: 'Collapse history' }),
   ).toBeVisible()
 
   await page.goto(
@@ -258,3 +263,209 @@ test('pinch settles around a date boundary and keeps the final input', async ({
     final: 36,
   })
 })
+
+test('phone Charts expands monthly squares into weekly circles and daily points', async ({
+  page,
+}) => {
+  const fixture = '/e2e/fixtures/group-chart-harness.html?view=charts&gestures'
+  await page.goto(fixture)
+  const plot = page.locator('svg[data-chart-plot-left]')
+  const month = plot.getByRole('button', {
+    name: /Monthly average.*01\.09\.2026.*27\.09\.2026/,
+  })
+  const square = plot.locator('rect[data-visual-marker="monthly"]')
+  await expect(square).toHaveCount(1)
+  await expect(square).toHaveAttribute('rx', '3')
+  await expect(square).toHaveAttribute(
+    'fill',
+    (await square.getAttribute('stroke'))!,
+  )
+  const squareBounds = (await square.boundingBox())!
+  const weeklyCircle = plot
+    .locator('circle[data-visual-marker="weekly"]')
+    .first()
+  const circleBounds = (await weeklyCircle.boundingBox())!
+  expect(squareBounds.width).toBeCloseTo(circleBounds.width, 1)
+  expect(squareBounds.height).toBeCloseTo(circleBounds.height, 1)
+  expect((await month.boundingBox())!.width).toBeGreaterThanOrEqual(44)
+  await expect(plot.locator('text[data-chart-series-id]')).toHaveCount(0)
+  await expect
+    .poll(() => plot.locator('[data-chart-date-tick]').count())
+    .toBeLessThanOrEqual(4)
+  await month.tap()
+  await expect(page.getByRole('tooltip')).toContainText('Monthly average')
+  await page.getByRole('button', { name: 'Expand month' }).tap()
+  await expect(month).toHaveCount(0)
+  const week = plot.getByRole('button', {
+    name: /Weekly average.*01\.09\.2026.*06\.09\.2026/,
+  })
+  await week.press('Enter')
+  const expandWeek = page.getByRole('button', { name: 'Expand week' })
+  await expect(expandWeek).toBeFocused()
+  await expandWeek.press('Enter')
+  await expect(
+    plot.getByRole('button', { name: /Recorded weight.*01\.09\.2026/ }),
+  ).toBeFocused()
+  await expect(
+    plot.locator('[data-point-kind="recorded"][data-date="2026-09-01"]'),
+  ).toHaveCount(1)
+  await page.getByRole('button', { name: 'Collapse history' }).click()
+  await expect(month).toBeVisible()
+  await page.getByRole('tab', { name: 'Synthetic Alex' }).press('Enter')
+  await expect(plot.locator('text[data-chart-series-id]').first()).toBeVisible()
+  await page.setViewportSize({ width: 1200, height: 900 })
+  await expect(plot.locator('rect[data-visual-marker="monthly"]')).toHaveCount(
+    0,
+  )
+  await expect(
+    plot.locator('circle[data-visual-marker="weekly"]').first(),
+  ).toBeVisible()
+})
+
+test('sparse recent history keeps both range handles inside the mobile plot card', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-11-07T12:00:00Z'))
+  await page.goto('/e2e/fixtures/group-chart-harness.html?view=charts&gestures')
+  const plot = page.locator('svg[data-chart-plot-left]')
+  await expect(plot.locator('rect[data-visual-marker="monthly"]')).toHaveCount(
+    2,
+  )
+  const end = page.getByRole('slider', { name: 'Visible range end' })
+  await expect(end).toHaveCSS('left', /px$/)
+  const track = page.getByRole('group', { name: 'Adjust visible date range' })
+  const bounds = (await track.boundingBox())!
+  const handle = (await end.boundingBox())!
+  expect(handle.x + handle.width / 2).toBeCloseTo(bounds.x + bounds.width, 0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    430,
+  )
+})
+
+for (const width of [430, 1280, 1920]) {
+  test.describe(`calendar chart at ${width}px`, () => {
+    test.use({
+      viewport: { width, height: 932 },
+      isMobile: width <= 600,
+      hasTouch: width <= 600,
+    })
+    test(`calendar weeks keep estimate-only and mixed history continuous across December rollover at ${width}px`, async ({
+      page,
+    }) => {
+      await page.clock.setFixedTime(new Date('2026-12-06T22:30:00Z'))
+      await page.goto(
+        '/e2e/fixtures/group-chart-harness.html?view=charts&gestures&calendar',
+      )
+      const plot = page.locator('svg[data-chart-plot-left]')
+      if (width <= 600) {
+        const monthly = plot.getByRole('button', {
+          name: /Monthly average.*15\.11\.2026.*29\.11\.2026/,
+        })
+        await monthly.press('Enter')
+        await page.getByRole('button', { name: 'Expand month' }).press('Enter')
+      } else {
+        await expect(
+          plot.locator('[data-visual-marker="monthly"]'),
+        ).toHaveCount(0)
+      }
+      const estimatedWeek = plot.getByRole('button', {
+        name: /^Weekly average 86 kg.*16\.11\.2026.*22\.11\.2026/,
+      })
+      const estimatedMarker = estimatedWeek
+        .locator('..')
+        .locator('[data-visual-marker="weekly"]')
+      await expect(estimatedMarker).toHaveAttribute(
+        'fill',
+        (await estimatedMarker.getAttribute('stroke'))!,
+      )
+      await estimatedWeek.press('Enter')
+      await expect(page.getByRole('tooltip')).toContainText(
+        'Weekly average 86 kg',
+      )
+      await page.getByRole('button', { name: 'Expand week' }).press('Enter')
+      await expect(
+        plot.locator(
+          '[data-series-id="one"][data-point-kind="estimated"][data-date="2026-11-16"]',
+        ),
+      ).toBeFocused()
+      await expect(
+        plot.locator(
+          '[data-series-id="one"][data-point-kind="estimated"][data-date^="2026-11-2"]',
+        ),
+      ).not.toHaveCount(0)
+
+      const mixed = plot.getByRole('button', {
+        name: /Weekly average 73 kg.*30\.11\.2026.*06\.12\.2026/,
+      })
+      await mixed.press('Enter')
+      await page.getByRole('button', { name: 'Expand week' }).press('Enter')
+      for (const date of ['2026-11-30', '2026-12-01']) {
+        const daily = plot.locator(
+          `[data-series-id="one"][data-point-kind="estimated"][data-date="${date}"]`,
+        )
+        await expect(daily).toHaveCount(1)
+        await expect(daily).toHaveAccessibleName(/^Estimated weight/)
+        await expect(
+          daily.locator('..').locator('[data-visual-marker="daily"]'),
+        ).toHaveAttribute('fill', 'var(--color-panel, white)')
+      }
+      await expect(
+        plot.locator(
+          '[data-series-id="one"][data-point-kind="recorded"][data-date="2026-12-07"]',
+        ),
+      ).toHaveCount(1)
+      await expect(
+        plot.locator('[data-series-id="two"][data-point-kind="estimated"]'),
+      ).toHaveCount(1)
+      await expect(
+        plot.locator('[data-series-id="two"][data-point-kind="estimated"]'),
+      ).toHaveAttribute('data-date', '2026-12-02')
+      await expect(
+        plot.locator('[data-series-id="two"][data-point-kind="estimated"]'),
+      ).toHaveAttribute('data-value', '51')
+      const counts = await plot.evaluate((svg) => {
+        const points = svg.querySelectorAll(
+          'circle[data-chart-point][data-series-id="one"]',
+        ).length
+        const connections = svg.querySelectorAll(
+          'path[data-chart-series-id="one"][data-series$="-connection"]',
+        ).length
+        return { points, connections }
+      })
+      expect(counts.connections).toBe(counts.points - 1)
+      await expect(
+        plot.locator(
+          'path[data-chart-series-id][data-series$="-connection"][stroke-dasharray]',
+        ),
+      ).toHaveCount(0)
+      await expect(
+        page.getByRole('slider', { name: 'Visible range end' }),
+      ).toHaveAttribute('aria-valuetext', '07.12.2026')
+      await page
+        .getByRole('button', {
+          name: width <= 600 ? 'Collapse history' : 'Back to weekly averages',
+        })
+        .click()
+      await page.getByRole('button', { name: 'Show last 1 week' }).click()
+      const clipped = plot.getByRole('button', {
+        name: /Weekly average 73 kg.*01\.12\.2026.*06\.12\.2026/,
+      })
+      await expect(clipped).toBeVisible()
+      await expect(plot.locator('[data-date="2026-11-30"]')).toHaveCount(0)
+
+      await page.clock.setFixedTime(new Date('2026-12-08T12:00:00Z'))
+      await page.reload()
+      await expect(
+        page.getByRole('slider', { name: 'Visible range end' }),
+      ).toHaveAttribute('aria-valuetext', '08.12.2026')
+      await expect(
+        plot.locator('[data-series-id="one"][data-date="2026-12-08"]'),
+      ).toHaveCount(0)
+      await expect(
+        plot.locator(
+          '[data-series-id="one"][data-point-kind="recorded"][data-date="2026-12-07"]',
+        ),
+      ).toBeVisible()
+    })
+  })
+}

@@ -819,7 +819,10 @@ describe('Group chart history', () => {
       'circle[data-point-kind="recorded"][data-chart-point]',
     )!
     fireEvent.focus(firstPoint)
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Ava — Recorded')
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      'Ava — 01.01.2026: 90 kg',
+    )
+    expect(screen.getByRole('tooltip')).not.toHaveTextContent('Recorded')
     expect(firstPoint.querySelector('title')).toHaveTextContent('Ava:')
     expect(
       screen.getByRole('list', { name: 'Group chart legend' }),
