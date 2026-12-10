@@ -2,6 +2,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -14,6 +15,7 @@ import {
   slotIndex,
 } from '../models/compressedChartTimeline'
 import { compactWeeklyHistory } from '../models/weeklyChartHistory'
+import { useChartTouchRange } from './useChartTouchRange'
 import { sharedChartAxisTickPx, sharedChartTheme } from './sharedChartTheme'
 
 export type SharedChartPoint = {
@@ -99,6 +101,7 @@ export function SharedWeightChart({
   compactOverview = false,
   overviewPresentation = false,
   showRangeSummary = true,
+  touchDateNavigation = false,
   compactOverviewTitle = 'Group progress',
   compactOverviewHeadingId,
   rangeSummaryLabel = 'Actual change',
@@ -129,6 +132,7 @@ export function SharedWeightChart({
   compactOverview?: boolean
   overviewPresentation?: boolean
   showRangeSummary?: boolean
+  touchDateNavigation?: boolean
   compactOverviewTitle?: string
   compactOverviewHeadingId?: string
   rangeSummaryLabel?: string
@@ -261,6 +265,7 @@ export function SharedWeightChart({
     observer.observe(plot)
     return () => observer.disconnect()
   }, [compactOlderHistory, compactLayout, series.length])
+  const touchSurfaceRef = useRef<HTMLDivElement>(null)
   const rangeTrackRef = useRef<HTMLDivElement>(null)
   const [hoveredPointId, setHoveredPointId] = useState<string | null>(null)
   const [focusedPointId, setFocusedPointId] = useState<string | null>(null)
@@ -371,8 +376,13 @@ export function SharedWeightChart({
     )?.focus()
   }, [restoreWeeklyFocus, expandedWeeks])
   const sourceSeries = series
-  if (compactOlderHistory)
-    series = compactWeeklyHistory(sourceSeries, expandedWeeks)
+  series = useMemo(
+    () =>
+      compactOlderHistory
+        ? compactWeeklyHistory(sourceSeries, expandedWeeks)
+        : sourceSeries,
+    [compactOlderHistory, sourceSeries, expandedWeeks],
+  )
   const activatePoint = (point: SharedChartPoint, seriesId?: string) => {
     if (point.weeklySummary) {
       expandedOriginRef.current = point.weeklySummary
@@ -424,9 +434,13 @@ export function SharedWeightChart({
       .filter((point) => !point.estimated)
       .map((point) => day(point.date)),
   )
-  const fullSlots = compactOlderHistory
-    ? compressedChartSlots(firstDay, lastDay, newestRecorded, expandedWeeks)
-    : []
+  const fullSlots = useMemo(
+    () =>
+      compactOlderHistory
+        ? compressedChartSlots(firstDay, lastDay, newestRecorded, expandedWeeks)
+        : [],
+    [compactOlderHistory, firstDay, lastDay, newestRecorded, expandedWeeks],
+  )
   const displaySlots = fullSlots.filter(
     (slot) => slot.end >= startDay && slot.start <= endDay,
   )
@@ -676,6 +690,20 @@ export function SharedWeightChart({
       window.removeEventListener('resize', updatePosition)
     }
   }, [activePointId, selectedRange, selectedPreset, expandedWeeks])
+  const touchNavigationEnabled = touchDateNavigation && lastDay > firstDay
+  useChartTouchRange(plotRef, touchSurfaceRef, touchNavigationEnabled, {
+    range: { start: startDay, end: endDay },
+    bounds: { start: firstDay, end: lastDay },
+    onChange: (range) => {
+      setSelectedRange(range)
+      setSelectedPreset('custom')
+    },
+    onGestureStart: () => {
+      setHoveredPointId(null)
+      setFocusedPointId(null)
+      setSelectedPoint(null)
+    },
+  })
   if (!plotted.length) return null
   let yMinimum = min
   let yMaximum = max
@@ -1266,7 +1294,10 @@ export function SharedWeightChart({
         </div>
       ) : null}
       <div
+        ref={touchSurfaceRef}
+        data-chart-touch-surface={touchNavigationEnabled || undefined}
         className="relative"
+        style={touchNavigationEnabled ? { touchAction: 'pan-y' } : undefined}
         onPointerLeave={() => {
           setHoveredPointId(null)
         }}
@@ -1765,6 +1796,18 @@ export function SharedWeightChart({
           {formatChartDate(dateAtDay(startDay))} –{' '}
           {formatChartDate(dateAtDay(endDay))}
         </output>
+        {touchDateNavigation && selectedPreset === 'custom' ? (
+          <button
+            type="button"
+            className={`${presetClass(false)} min-h-11 px-3`}
+            onClick={() => {
+              choosePreset('all', firstDay)
+              document.getElementById(`${rangeId}-start`)?.focus()
+            }}
+          >
+            Reset zoom
+          </button>
+        ) : null}
         <div
           className={sharedChartTheme.spacing.sliderTrackClass}
           role="group"
