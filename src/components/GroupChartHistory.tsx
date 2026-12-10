@@ -283,7 +283,7 @@ export function GroupChartHistory({
       {showHistory && !compactOverview ? (
         <div
           ref={navigationRef}
-          className="sticky top-0 z-20 min-w-0 rounded-xl border border-stone-200 bg-page shadow-sm"
+          className="sticky top-[var(--app-header-height,0px)] z-20 min-w-0 rounded-xl border border-stone-200 bg-page shadow-sm"
         >
           <div
             ref={tabs}

@@ -60,6 +60,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   const { state } = useOptionalAuth()
   const [groupActionsTarget, setGroupActionsTarget] =
     useState<HTMLDivElement | null>(null)
+  const headerRef = useRef<HTMLElement>(null)
   const signedIn = state.status === 'signed-in'
   const personalHome =
     ['/today', '/weigh-ins', '/progress', '/goals', '/challenges'].includes(
@@ -105,6 +106,28 @@ export function AppLayout({ children }: AppLayoutProps) {
   } | null>(null)
   const owner = `${state.status}:${state.user?.id ?? ''}`
   const dataRouter = useContext(UNSAFE_DataRouterContext)
+  useEffect(() => {
+    const header = headerRef.current
+    if (!signedIn || !header) return
+
+    const root = document.documentElement
+    const updateHeight = () => {
+      root.style.setProperty(
+        '--app-header-height',
+        `${header.getBoundingClientRect().height}px`,
+      )
+    }
+    updateHeight()
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(updateHeight)
+    observer?.observe(header)
+    return () => {
+      observer?.disconnect()
+      root.style.removeProperty('--app-header-height')
+    }
+  }, [signedIn])
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => {
       if (blockers.current.size) {
@@ -163,7 +186,10 @@ export function AppLayout({ children }: AppLayoutProps) {
             })
           }}
         >
-          <header className="app-shell-header border-b border-line bg-panel">
+          <header
+            ref={headerRef}
+            className="app-shell-header border-b border-line bg-panel"
+          >
             <div className="app-shell-header-inner mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 px-4 py-4 sm:px-8 xl:flex-row xl:items-center xl:justify-between">
               <Link
                 className="app-shell-brand inline-flex min-h-11 w-fit shrink-0 items-center rounded-md border border-transparent px-2 text-lg font-extrabold tracking-tight text-forest-800 transition-colors hover:border-line hover:bg-page hover:text-ink focus-visible:border-line focus-visible:bg-page focus-visible:text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest-700"
@@ -236,7 +262,20 @@ export function AppLayout({ children }: AppLayoutProps) {
             ) : null}
           </header>
 
-          <main className="app-shell-main mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-6 px-4 py-7 sm:px-8 sm:py-10">
+          <main
+            className="app-shell-main mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-6 px-4 py-7 sm:px-8 sm:py-10"
+            onFocusCapture={({ target }) => {
+              const header = headerRef.current?.getBoundingClientRect()
+              if (
+                signedIn &&
+                header &&
+                header.top <= 0 &&
+                target.getBoundingClientRect().top < header.bottom
+              ) {
+                target.scrollIntoView({ block: 'start', inline: 'nearest' })
+              }
+            }}
+          >
             {contextPage ? <ChallengeContextTabs /> : null}
             {children}
           </main>

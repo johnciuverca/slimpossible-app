@@ -1212,7 +1212,9 @@ export function SharedWeightChart({
         ref={rangeControlsRef}
         style={
           compactOlderHistory && expandedWeeks.size > 0
-            ? { top: 'calc(var(--group-navigation-height, 0px) + 8px)' }
+            ? {
+                top: 'calc(var(--app-header-height, 0px) + var(--group-navigation-height, 0px) + 8px)',
+              }
             : undefined
         }
         className={`${useOverviewPresentation ? 'group-overview-chart-controls' : 'w-full text-sm'} ${compactOlderHistory && expandedWeeks.size > 0 ? 'sticky z-20 rounded-lg bg-panel py-2 shadow-panel' : ''}`}
