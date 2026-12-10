@@ -1590,8 +1590,15 @@ body {
     font-size: 11px;
   }
 }
+html {
+  scroll-padding-top: var(--app-header-height, 0px);
+}
+
 /* Workspace switcher colors stay in the header, leaving page surfaces intact. */
 .signed-in-shell .app-shell-header {
+  position: sticky;
+  top: 0;
+  z-index: 70;
   --color-panel: #1a1c1a;
   --color-page: #292e2a;
   --color-line: #373d38;
