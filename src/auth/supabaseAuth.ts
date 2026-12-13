@@ -1,3 +1,9 @@
+import {
+  activeAccountSlot,
+  activeDeviceAccount,
+  deviceLogin,
+  forgetDeviceAccount,
+} from './deviceAccounts'
 import { createSupabaseBrowserClient } from '../data/supabase/client'
 import { createRepositories } from '../data/supabase/repositories'
 import { getVerificationRedirectUrl } from './authRedirects'
@@ -102,6 +108,7 @@ export function mapSupabaseAuthError(
 
 export function createSupabaseAuthGateway(): AuthGateway {
   const clientResult = createSupabaseBrowserClient()
+  let validateRestoredAccount = deviceLogin()?.mode === 'switch'
 
   function getConfiguredClient() {
     if (clientResult.state !== 'configured')
@@ -361,15 +368,41 @@ export function createSupabaseAuthGateway(): AuthGateway {
     },
     async getSession() {
       if (clientResult.state === 'missing-configuration') return null
-      const { data, error } = await getConfiguredClient().auth.getSession()
-      if (error)
+      const { auth } = getConfiguredClient()
+      const { data, error } = await auth.getSession()
+      if (
+        error &&
+        !(
+          validateRestoredAccount && [400, 401, 403].includes(error.status ?? 0)
+        )
+      )
         throw new Error('We could not restore your session. Try again.')
-      return data.session?.user ? mapUser(data.session.user) : null
+      if (!data.session?.user) return null
+      if (validateRestoredAccount) {
+        const verified = await auth.getUser()
+        if (verified.error) {
+          if (![401, 403].includes(verified.error.status ?? 0))
+            throw new Error('We could not verify this account. Try again.')
+          await auth.signOut({ scope: 'local' })
+          return null
+        }
+        const current = await auth.getSession()
+        if (
+          !activeDeviceAccount() ||
+          !verified.data.user ||
+          current.data.session?.user.id !== verified.data.user.id
+        )
+          return null
+        validateRestoredAccount = false
+        return mapUser(verified.data.user)
+      }
+      return mapUser(data.session.user)
     },
     onAuthStateChange(callback) {
       if (clientResult.state !== 'configured') return () => undefined
       const { data } = clientResult.client.auth.onAuthStateChange(
         (event, session) => {
+          if (validateRestoredAccount && event !== 'PASSWORD_RECOVERY') return
           callback(session?.user ? mapUser(session.user) : null, event)
         },
       )
@@ -393,6 +426,10 @@ export function createSupabaseAuthGateway(): AuthGateway {
       }
     },
     async signIn(email, password) {
+      const account = activeDeviceAccount()
+      if (account && account.email.toLowerCase() !== email.toLowerCase())
+        throw new Error('Use Add account to sign in with a different email.')
+
       const { data, error } =
         await getConfiguredClient().auth.signInWithPassword({
           email,
@@ -401,9 +438,13 @@ export function createSupabaseAuthGateway(): AuthGateway {
       if (error || !data.user) {
         throw new Error(mapSupabaseAuthError(error, 'sign-in'))
       }
+      validateRestoredAccount = false
       return mapUser(data.user)
     },
     async signUp(name, email, password) {
+      if (activeDeviceAccount())
+        throw new Error('Use Add account before creating a different account.')
+
       const { data, error } = await getConfiguredClient().auth.signUp({
         email,
         password,
@@ -420,8 +461,11 @@ export function createSupabaseAuthGateway(): AuthGateway {
     },
     async signOut() {
       if (clientResult.state === 'missing-configuration') return
-      const { error } = await getConfiguredClient().auth.signOut()
+      const { error } = await getConfiguredClient().auth.signOut({
+        scope: 'local',
+      })
       if (error) throw new Error('We could not sign you out. Try again.')
+      forgetDeviceAccount(activeAccountSlot)
     },
   }
 }

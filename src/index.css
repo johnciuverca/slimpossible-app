@@ -2698,3 +2698,45 @@ button.group-switcher-name {
     max-width: none;
   }
 }
+
+.device-account-dropdown {
+  width: min(20rem, calc(100vw - 1rem));
+  max-height: 65dvh;
+  overflow-y: auto;
+}
+
+.device-account-sheet {
+  inset: auto 0 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  max-height: 80dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 1.5rem 1.5rem 0 0;
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+}
+
+.device-account-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.5rem;
+  border-radius: 0.75rem;
+}
+
+.device-account-row.is-active {
+  background: var(--color-forest-50);
+  color: var(--color-forest-900);
+}
+
+.device-account-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--color-page);
+  color: var(--color-ink);
+}

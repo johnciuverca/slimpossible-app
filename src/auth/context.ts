@@ -30,6 +30,7 @@ export type AuthState =
   | { error: string; status: 'error'; user: null }
 
 export type AuthContextValue = {
+  supportsDeviceAccounts?: boolean
   changePassword: (
     currentPassword: string,
     password: string,
