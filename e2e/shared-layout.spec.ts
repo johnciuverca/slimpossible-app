@@ -410,3 +410,82 @@ for (const width of [1920, 1280, 390]) {
     ).toBe(true)
   })
 }
+
+for (const width of [390, 1280]) {
+  for (const area of ['Dashboard', 'Group']) {
+    test(`${area} keeps both navigation rows visible while scrolling at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 720 })
+      const path =
+        area === 'Dashboard'
+          ? '/dashboard'
+          : '/group?challenge=dashboard-active'
+      await page.goto(
+        `/e2e/fixtures/personal-dashboard-harness.html?${new URLSearchParams({ scenario: 'tabs', path })}`,
+      )
+      const header = page.locator('.app-shell-header')
+      const subnav = page.getByRole('navigation', { name: `${area} sections` })
+      await expect(subnav.getByRole('link', { name: 'Overview' })).toBeVisible()
+
+      // Give both routes enough content to check scrolling independent of fixture data.
+      await page.locator('main').evaluate((main) => {
+        main.style.minHeight = '2400px'
+        const target = document.createElement('button')
+        target.id = 'scroll-target'
+        target.textContent = 'Scroll target'
+        target.style.cssText = 'display:block;margin-block:600px'
+        main.append(target)
+      })
+      const target = page.getByRole('button', { name: 'Scroll target' })
+      await target.evaluate((button) =>
+        button.scrollIntoView({ block: 'start' }),
+      )
+      expect(await page.evaluate(() => scrollY)).toBeGreaterThan(300)
+      const frame = (await header.boundingBox())!
+      const sections = (await subnav.boundingBox())!
+      const primary = (await header
+        .locator('.app-shell-header-inner')
+        .boundingBox())!
+      expect(frame.y).toBeCloseTo(0)
+      expect(sections.y).toBeCloseTo(primary.y + primary.height)
+      expect((await target.boundingBox())!.y).toBeGreaterThanOrEqual(
+        frame.height - 1,
+      )
+      if (width === 390) {
+        const brand = (await header
+          .getByRole('link', { name: 'Slimpossible' })
+          .boundingBox())!
+        const actions = (await header
+          .locator('.app-shell-header-actions')
+          .boundingBox())!
+        expect(actions.y).toBeGreaterThanOrEqual(brand.y + brand.height)
+      }
+
+      await target.evaluate((button) => {
+        window.scrollBy(0, 20)
+        button.focus({ preventScroll: true })
+      })
+      await expect(target).toBeFocused()
+      expect((await target.boundingBox())!.y).toBeGreaterThanOrEqual(
+        frame.height - 1,
+      )
+
+      const group = header.getByRole('button', { name: /^Choose group/ })
+      await group.click()
+      await expect(
+        header.getByRole('link', {
+          name: 'Synthetic active group',
+          exact: true,
+        }),
+      ).toBeInViewport()
+      await group.press('Escape')
+
+      const next = subnav.getByRole('link', {
+        name: area === 'Dashboard' ? 'Weigh-ins' : 'Records',
+      })
+      await next.click()
+      await expect(next).toHaveAttribute('aria-current', 'page')
+    })
+  }
+}

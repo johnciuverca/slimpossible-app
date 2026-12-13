@@ -26,9 +26,20 @@ for (const width of [320, 390, 430, 1440]) {
     })
     await record.click()
     let editor = page.getByRole('dialog', { name: 'Record weight' })
-    await expect(
-      editor.getByRole('status', { name: 'Sharing destination' }),
-    ).toHaveCount(0)
+    const destination = () =>
+      editor.getByRole('status', { name: 'Sharing destination' })
+    await expect(destination()).toHaveText('Private weigh-in')
+    const summary = (await destination().boundingBox())!
+    const save = (await editor
+      .getByRole('button', { name: 'Save weight' })
+      .boundingBox())!
+    if (width >= 768) {
+      expect(summary.x + summary.width).toBeLessThanOrEqual(save.x)
+      expect(summary.y).toBeLessThan(save.y + save.height)
+      expect(summary.y + summary.height).toBeGreaterThan(save.y)
+    } else {
+      expect(summary.y + summary.height).toBeLessThanOrEqual(save.y)
+    }
     for (const checkbox of await editor.getByRole('checkbox').all())
       await expect(checkbox).not.toBeChecked()
     await expect(
@@ -71,9 +82,17 @@ for (const width of [320, 390, 430, 1440]) {
     await editor
       .getByRole('checkbox', { name: 'Synthetic active group', exact: true })
       .check()
+    await expect(destination()).toHaveText(
+      'Will share with Synthetic active group',
+    )
     await editor
       .getByRole('checkbox', { name: 'Synthetic draft group', exact: true })
       .check()
+    await expect(destination()).toHaveText(
+      /Will share with Synthetic .* group, Synthetic .* group/,
+    )
+    await expect(destination()).toContainText('Synthetic active group')
+    await expect(destination()).toContainText('Synthetic draft group')
     await editor
       .getByRole('button', { name: 'Update weight', exact: true })
       .click()
@@ -129,7 +148,14 @@ for (const path of ['/dashboard', '/weigh-ins']) {
       exact: true,
     })
     await expect(group).toBeChecked()
+    const destination = editor.getByRole('status', {
+      name: 'Sharing destination',
+    })
+    await expect(destination).toHaveText(
+      'Will share with Synthetic draft group',
+    )
     await group.uncheck()
+    await expect(destination).toHaveText('Private weigh-in')
     await editor.getByLabel('Weight in kg').fill('82.3')
     await expect(group).not.toBeChecked()
     await page.evaluate(() => sessionStorage.setItem('fail-next-save', 'yes'))

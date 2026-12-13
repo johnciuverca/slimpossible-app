@@ -78,7 +78,7 @@ for (const width of [1280, 390]) {
     await expect(chartRegion).toBeVisible()
     await expect(chart).toBeVisible()
     await expect(chart).toHaveAccessibleDescription(
-      /latest 7 calendar dates stay detailed.*Monday–Sunday averages/,
+      /latest 7 calendar dates stay detailed.*Activate older weekly averages to see daily points/,
     )
     await expect(
       page.getByText(/Explicitly shared dates and weights only/),
@@ -100,7 +100,7 @@ for (const width of [1280, 390]) {
 
     await page.getByRole('tab', { name: 'Synthetic Alex' }).click()
     await expect(chart).toHaveAccessibleDescription(
-      /Points represent shared dates/,
+      /latest 7 calendar dates stay detailed.*Activate older weekly averages to see daily points/,
     )
     await expect(
       chart.locator('circle[data-point-kind="recorded"][data-date]'),

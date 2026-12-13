@@ -26,6 +26,16 @@ async function groupLink(page: Page, name: string) {
     .getByRole('link', { name: name.replace(/^Group · /, ''), exact: true })
 }
 
+async function expandSeptember20Week(page: Page) {
+  const marker = page
+    .locator('circle[data-point-kind="weekly-summary"][data-date="2026-09-20"]')
+    .first()
+  await marker.press('Enter')
+  await page.getByRole('button', { name: 'Expand week' }).press('Enter')
+  await page.keyboard.press('Escape')
+  await page.mouse.move(8, 8)
+}
+
 async function installGroupFixtures(
   page: Page,
   multiple = false,
@@ -1119,6 +1129,7 @@ for (const width of [320, 390, 430, 1280, 1920]) {
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: 900 })
+    await page.clock.setFixedTime(new Date('2026-09-22T12:00:00Z'))
     await installGroupFixtures(page, true)
     await page.route(
       `${supabaseRestUrl}/rpc/get_group_chart_history`,
@@ -1487,13 +1498,14 @@ for (const width of [320, 390, 430, 1280, 1920]) {
       .getByRole('slider', { name: 'Visible range start' })
       .press('ArrowRight')
     await expect(summary).toHaveCount(0)
-    const clippedDailyPoint = page.locator(
-      'circle[data-point-kind="recorded"][data-series-id="opaque-member-a"][data-date="2026-09-02"]',
+    const clippedPoint = page.locator(
+      'circle[data-point-kind="weekly-summary"][data-series-id="opaque-member-a"][data-date="2026-09-02"]',
     )
-    await expect(clippedDailyPoint).toHaveAttribute('data-value', '88')
-    await clippedDailyPoint.focus()
-    await expect(page.getByRole('tooltip')).toContainText('88 kg')
-    await expect(page.getByRole('tooltip')).not.toContainText('Weekly average')
+    await expect(clippedPoint).toHaveAttribute('data-value', '88')
+    await clippedPoint.focus()
+    await expect(page.getByRole('tooltip')).toContainText(
+      'Weekly average 88 kg',
+    )
     await page
       .getByRole('slider', { name: 'Visible range start' })
       .press('ArrowLeft')
@@ -1538,17 +1550,12 @@ for (const width of [320, 390, 430, 1280, 1920]) {
     const avaWeeklySummaries = chart.locator(
       'circle[data-point-kind="weekly-summary"][data-series-id="opaque-member-a"]',
     )
-    await expect(avaWeeklySummaries).toHaveCount(2)
+    await expect(avaWeeklySummaries).toHaveCount(3)
     await expect(
       chart.locator(
-        'circle[data-point-kind="recorded"][data-series-id="opaque-member-a"][data-date="2026-09-15"]',
+        `circle[data-point-kind="weekly-summary"][data-series-id="opaque-member-a"][data-date="2026-09-15"]`,
       ),
     ).toHaveCount(1)
-    await expect(
-      chart.locator(
-        'circle[data-point-kind="weekly-summary"][data-series-id="opaque-member-a"][data-date="2026-09-15"]',
-      ),
-    ).toHaveCount(0)
     const memberWeek = chart.locator(
       'circle[data-point-kind="weekly-summary"][data-series-id="opaque-member-a"][data-date="2026-09-01"]',
     )
@@ -1576,7 +1583,11 @@ for (const width of [320, 390, 430, 1280, 1920]) {
         'circle[data-point-kind="recorded"][data-series-id="opaque-member-a"][data-date="2026-09-01"]',
       ),
     ).toHaveCount(1)
-    await page.getByRole('button', { name: 'Back to weekly averages' }).click()
+    await page
+      .getByRole('button', {
+        name: width <= 600 ? 'Collapse history' : 'Back to weekly averages',
+      })
+      .click()
     await expect(memberWeek).toHaveCount(1)
     await chart.screenshot({
       path: testInfo.outputPath(`group-member-chart-${width}.png`),
@@ -2221,6 +2232,7 @@ for (const layout of [
     })
     try {
       const page = await context.newPage()
+      await page.clock.setFixedTime(new Date('2026-09-22T12:00:00Z'))
       await installGroupFixtures(
         page,
         true,
@@ -2275,6 +2287,10 @@ for (const layout of [
           )
 
       for (const sectionName of ['Overview', 'Charts']) {
+        const collapseName =
+          sectionName === 'Charts' && layout.hasTouch
+            ? 'Collapse history'
+            : 'Back to weekly averages'
         if (sectionName === 'Charts') {
           const chartsLink = page
             .getByRole('navigation', { name: 'Group sections' })
@@ -2326,8 +2342,6 @@ for (const layout of [
           )
         expect(seriesIds).toHaveLength(2)
 
-        const datesBefore = await chartDates(chart)
-        const ticksBefore = await chartTicks(chart)
         const weeklySummary = chart
           .locator('circle[data-point-kind="weekly-summary"][data-chart-point]')
           .first()
@@ -2338,9 +2352,11 @@ for (const layout of [
             .getByRole('button', { name: 'Expand week', exact: true })
             .click()
           await expect(
-            page.getByRole('button', { name: 'Back to weekly averages' }),
+            page.getByRole('button', { name: collapseName }),
           ).toBeVisible()
         }
+        const datesBefore = await chartDates(chart)
+        const ticksBefore = await chartTicks(chart)
         const positionsBefore = new Map(
           await Promise.all(
             seriesIds.map(
@@ -2422,13 +2438,9 @@ for (const layout of [
         await expect(toggles).toHaveCount(2)
         await expect(firstToggle).toBeVisible()
         await expect(secondToggle).toBeVisible()
-        if (
-          await page
-            .getByRole('button', { name: 'Back to weekly averages' })
-            .count()
-        )
+        if (await page.getByRole('button', { name: collapseName }).count())
           await expect(
-            page.getByRole('button', { name: 'Back to weekly averages' }),
+            page.getByRole('button', { name: collapseName }),
           ).toBeVisible()
         expect(
           await page.evaluate(
@@ -2738,6 +2750,7 @@ for (const viewport of [
   }) => {
     await page.setViewportSize({ height: 900, width: viewport.width })
     await page.emulateMedia({ colorScheme: 'dark' })
+    await page.clock.setFixedTime(new Date('2026-09-22T12:00:00Z'))
     const requests = await installGroupFixtures(page, true)
     await page.goto('/e2e/fixtures/today-harness.html?scenario=group')
     await page
@@ -2780,6 +2793,7 @@ for (const viewport of [
       viewport.width <= 600 ? '304' : String(viewBoxWidth - 24),
     )
     await expect(chart).toHaveAttribute('data-chart-plot-top', '27')
+    await expandSeptember20Week(page)
     const firstChartPoint = chart
       .locator('circle[data-point-kind="recorded"][data-chart-point]')
       .first()
@@ -2892,18 +2906,19 @@ for (const viewport of [
     }
     await expectLegendCentered()
     const originalPoints = await chart
-      .locator('circle[data-point-kind="recorded"]')
+      .locator('circle[data-chart-point]')
       .evaluateAll((elements) =>
         elements.map((circle) => ({
-          label: circle.textContent,
+          date: circle.getAttribute('data-date'),
+          value: Number(circle.getAttribute('data-value')),
           y: Number(circle.getAttribute('cy')),
         })),
       )
     const heavier = originalPoints.find(
-      (point) => point.label === 'Ava (member 1): 20.09.2026, 90 kg',
+      (point) => point.date === '2026-09-20' && point.value === 90,
     )!
     const lighter = originalPoints.find(
-      (point) => point.label === 'Ava (member 2): 20.09.2026, 70 kg',
+      (point) => point.date === '2026-09-20' && point.value === 70,
     )!
     const plotBottom = await chart.evaluate(
       (element) =>
@@ -2945,6 +2960,7 @@ for (const viewport of [
       expect(regionBounds).not.toBeNull()
       await expectChartFrameInsideCard(chart)
     }
+    await expandSeptember20Week(page)
     const initialChartPoints = await chart
       .locator('circle[data-point-kind="recorded"][data-date]')
       .count()
@@ -3056,6 +3072,7 @@ for (const viewport of [
       'data-chart-plot-right',
       viewport.width <= 600 ? '304' : String(individualViewBoxWidth - 24),
     )
+    await expandSeptember20Week(page)
     await individualChart
       .locator('circle[data-point-kind="recorded"][data-chart-point]')
       .first()
@@ -3104,6 +3121,9 @@ for (const viewport of [
       'aria-valuetext',
       originalIndividualEnd!,
     )
+    // The window includes today even if this member has no record for it.
+    await expect(individualEnd).toHaveAttribute('aria-valuetext', '21.09.2026')
+    await page.keyboard.press('ArrowLeft')
     await expect(
       individualChart.locator('circle[data-point-kind="recorded"][data-date]'),
     ).toHaveCount(1)
@@ -4268,6 +4288,7 @@ test('the shared chart range handles respond to mobile touch dragging', async ({
   })
   try {
     const page = await context.newPage()
+    await page.clock.setFixedTime(new Date('2026-09-22T12:00:00Z'))
     await installGroupFixtures(page, true)
     await page.goto('/e2e/fixtures/today-harness.html?scenario=group')
     await page
@@ -4277,6 +4298,7 @@ test('the shared chart range handles respond to mobile touch dragging', async ({
     const chart = page.getByRole('img', {
       name: 'Weight (kg) — shared group history',
     })
+    await expandSeptember20Week(page)
     const points = chart.locator(
       'circle[data-point-kind="recorded"][data-date]',
     )
@@ -4581,6 +4603,10 @@ test('archived groups leave normal navigation and remain accessible as read-only
 
 test.describe('group chart weigh-in dots', () => {
   test.use({ hasTouch: true, viewport: { width: 1280, height: 900 } })
+
+  test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-09-22T12:00:00Z'))
+  })
 
   test('Group estimate context supports an explicit private save', async ({
     page,
