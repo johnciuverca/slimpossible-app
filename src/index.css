@@ -2631,7 +2631,7 @@ button.group-switcher-name {
   .dashboard-personal-chart-card
     .group-overview-chart-controls
     [aria-label='Quick date ranges']
-    button {
+    button[aria-pressed] {
     display: grid;
     position: relative;
     z-index: 1;

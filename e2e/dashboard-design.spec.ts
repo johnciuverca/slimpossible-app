@@ -282,9 +282,30 @@ for (const width of [1280, 390]) {
     })
     await expect(selectedAll).toBeDisabled()
     await expect(selectedAll).toHaveCSS('opacity', '1')
-    await expect(selectedAll).toHaveCSS('border-color', 'rgb(49, 219, 176)')
-    await expect(selectedAll).toHaveCSS('background-color', 'rgb(20, 84, 71)')
-    await expect(selectedAll).toHaveCSS('color', 'rgb(241, 255, 251)')
+    const selectedSegment =
+      width < 640
+        ? selectedAll.locator('.group-overview-range-label')
+        : selectedAll
+    if (width < 640) {
+      await expect(selectedAll).toHaveCSS(
+        'background-color',
+        'rgba(0, 0, 0, 0)',
+      )
+      expect(
+        await dateControls
+          .getByRole('group', { name: 'Quick date ranges' })
+          .evaluate(
+            (element) => getComputedStyle(element, '::before').borderTopColor,
+          ),
+      ).toBe('rgb(53, 67, 83)')
+    } else {
+      await expect(selectedAll).toHaveCSS('border-color', 'rgb(49, 219, 176)')
+    }
+    await expect(selectedSegment).toHaveCSS(
+      'background-color',
+      'rgb(20, 84, 71)',
+    )
+    await expect(selectedSegment).toHaveCSS('color', 'rgb(241, 255, 251)')
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
