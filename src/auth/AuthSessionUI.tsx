@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, FeedbackPanel } from '../components/ui'
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog'
 import { safeProfileDisplayName } from './profileName'
+import { switchDeviceAccount } from './deviceAccounts'
+import { DeviceAccountOptions } from './DeviceAccountOptions'
 import { useAuth } from './useAuth'
 import { trapDialogFocus } from '../components/dialogFocus'
 import { ProfileNameForm } from './ProfileNameForm'
@@ -14,12 +16,13 @@ import { ProfileAvatarImage } from './ProfileAvatarImage'
 import type { ProfileAvatarPresetId } from './profileAvatar'
 
 export function AuthSessionUI() {
-  const { retrySession, signOut, state } = useAuth()
+  const { retrySession, signOut, state, supportsDeviceAccounts } = useAuth()
   const navigate = useNavigate()
 
   async function handleLogout() {
     await signOut()
-    navigate('/login', { replace: true })
+    if (supportsDeviceAccounts) switchDeviceAccount('new')
+    else navigate('/login', { replace: true })
   }
 
   if (state.status === 'loading') {
@@ -91,7 +94,7 @@ function AccountControl({
   profileError?: string
   onLogout: () => Promise<void>
 }) {
-  const { getProfileAvatar } = useAuth()
+  const { getProfileAvatar, supportsDeviceAccounts } = useAuth()
   const [avatarUrl, setAvatarUrl] = useState<string>()
   const [avatarPreset, setAvatarPreset] =
     useState<ProfileAvatarPresetId | null>(null)
@@ -107,6 +110,12 @@ function AccountControl({
   const [passwordSaving, setPasswordSaving] = useState(false)
   const [confirmProfileDismiss, setConfirmProfileDismiss] = useState(false)
   const menu = useRef<HTMLDetailsElement>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const sheet = useRef<HTMLDialogElement>(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  useEffect(() => {
+    if (sheetOpen && !sheet.current?.open) sheet.current?.showModal()
+  }, [sheetOpen])
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const refresh = () => {
@@ -204,10 +213,46 @@ function AccountControl({
     }
     close()
   }
+  const options = (
+    <>
+      {supportsDeviceAccounts ? (
+        <DeviceAccountOptions
+          name={name}
+          activePhoto={avatarUrl}
+          activePreset={avatarPreset}
+          onClose={sheetOpen ? () => sheet.current?.close() : undefined}
+        />
+      ) : null}
+      <Button
+        aria-label="Profile"
+        className="w-full justify-start"
+        variant="ghost"
+        onClick={() => {
+          menu.current?.removeAttribute('open')
+          sheet.current?.close()
+          setProfile(true)
+        }}
+      >
+        Profile
+      </Button>
+      <Button
+        aria-label="Log out"
+        className="w-full justify-start"
+        onClick={() => {
+          sheet.current?.close()
+          void onLogout()
+        }}
+        variant="ghost"
+      >
+        Log out
+      </Button>
+    </>
+  )
   return (
     <>
       <details
         ref={menu}
+        onToggle={(event) => setMenuOpen(event.currentTarget.open)}
         className="account-control relative"
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
@@ -220,6 +265,15 @@ function AccountControl({
         <summary
           aria-label={`Profile and account for ${name}`}
           title="Profile and account"
+          onClick={(event) => {
+            if (
+              !supportsDeviceAccounts ||
+              !window.matchMedia('(max-width: 640px)').matches
+            )
+              return
+            event.preventDefault()
+            setSheetOpen(true)
+          }}
           className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-line px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-forest-700"
         >
           <span className="account-avatar" aria-hidden="true">
@@ -267,28 +321,26 @@ function AccountControl({
             </svg>
           </span>
         </summary>
-        <div className="account-options absolute right-0 z-30 mt-2 w-44 rounded-xl border border-line bg-panel p-2 shadow-panel">
-          <Button
-            aria-label="Profile"
-            className="w-full justify-start"
-            variant="ghost"
-            onClick={() => {
-              menu.current?.removeAttribute('open')
-              setProfile(true)
-            }}
-          >
-            Profile
-          </Button>
-          <Button
-            aria-label="Log out"
-            className="w-full justify-start"
-            onClick={onLogout}
-            variant="ghost"
-          >
-            Log out
-          </Button>
+        <div
+          className={`account-options absolute right-0 z-30 mt-2 rounded-xl border border-line bg-panel p-2 shadow-panel ${supportsDeviceAccounts ? 'device-account-dropdown' : 'w-44'}`}
+        >
+          {!sheetOpen && (!supportsDeviceAccounts || menuOpen) ? options : null}
         </div>
       </details>
+      {sheetOpen ? (
+        <dialog
+          aria-label="Profile and accounts"
+          className="device-account-sheet border border-line bg-panel p-3 text-ink backdrop:bg-black/60"
+          ref={sheet}
+          onKeyDown={trapDialogFocus}
+          onClose={() => {
+            setSheetOpen(false)
+            menu.current?.querySelector('summary')?.focus()
+          }}
+        >
+          {options}
+        </dialog>
+      ) : null}
       {profile ? (
         <dialog
           ref={dialog}

@@ -4,6 +4,7 @@ import { getRecoveryRedirectUrl, isRecoveryCallback } from './authRedirects'
 import { AuthContext, type AuthProviderProps, type AuthState } from './context'
 import type { ProfileAvatarPresetId } from './profileAvatar'
 import { createSupabaseAuthGateway } from './supabaseAuth'
+import { deviceAccountsEnabled, rememberDeviceAccount } from './deviceAccounts'
 import { profileNameError } from './profileName'
 
 export type { AuthState, AuthUser } from './context'
@@ -33,8 +34,14 @@ export function AuthProvider({
   initialState,
 }: AuthProviderProps) {
   const [fallbackAuthGateway] = useState(createSupabaseAuthGateway)
+  const supportsDeviceAccounts =
+    deviceAccountsEnabled && !providedAuthGateway && !initialState
   const authGateway = providedAuthGateway ?? fallbackAuthGateway
   const [state, setState] = useState<AuthState>(initialState ?? loadingState)
+  useEffect(() => {
+    if (supportsDeviceAccounts && state.status === 'signed-in')
+      rememberDeviceAccount(state.user)
+  }, [supportsDeviceAccounts, state])
   const operationGeneration = useRef(0)
   const accountGeneration = useRef(0)
   const profileVersions = useRef(new Map<string, number>())
@@ -715,6 +722,7 @@ export function AuthProvider({
       saveProfileName,
       resetPassword,
       retrySession,
+      supportsDeviceAccounts,
       signIn,
       signOut,
       signUp,
@@ -732,6 +740,7 @@ export function AuthProvider({
       saveProfileName,
       resetPassword,
       retrySession,
+      supportsDeviceAccounts,
       signIn,
       signOut,
       signUp,

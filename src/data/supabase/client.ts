@@ -4,6 +4,7 @@ import {
   getSupabaseConfiguration,
   type SupabaseEnvironment,
 } from '../../auth/supabaseConfig'
+import { activeAccountSlot } from '../../auth/deviceAccounts'
 import type { Database } from './database.types'
 
 export type { SupabaseEnvironment } from '../../auth/supabaseConfig'
@@ -25,6 +26,7 @@ export type SupabaseBrowserClientResult =
 
 export function createSupabaseBrowserClient(
   environment: SupabaseEnvironment = import.meta.env as SupabaseEnvironment,
+  slot = activeAccountSlot,
 ): SupabaseBrowserClientResult {
   const configuration = getSupabaseConfiguration(environment)
 
@@ -33,7 +35,7 @@ export function createSupabaseBrowserClient(
   }
 
   try {
-    const cacheKey = `${configuration.url}\u0000${configuration.anonKey}`
+    const cacheKey = `${configuration.url}\u0000${configuration.anonKey}\u0000${slot}`
     const cachedClient = clientCache.get(cacheKey)
     if (cachedClient) {
       return { client: cachedClient, state: 'configured' }
@@ -42,6 +44,16 @@ export function createSupabaseBrowserClient(
     const client = createClient<Database>(
       configuration.url,
       configuration.anonKey,
+      {
+        auth: {
+          ...(slot === 'default'
+            ? {}
+            : {
+                storageKey: `sb-${new URL(configuration.url).hostname.split('.')[0]}-auth-token-${slot}`,
+              }),
+          detectSessionInUrl: slot === activeAccountSlot,
+        },
+      },
     )
     clientCache.set(cacheKey, client)
     return {

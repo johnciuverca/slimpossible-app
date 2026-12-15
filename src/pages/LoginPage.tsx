@@ -9,6 +9,13 @@ import {
   TextInput,
 } from '../components/ui'
 import { safeInternalPath } from '../auth/authRedirects'
+import {
+  activeAccountSlot,
+  activeDeviceAccount,
+  deviceLogin,
+  listDeviceAccounts,
+  switchDeviceAccount,
+} from '../auth/deviceAccounts'
 import { useAuth } from '../auth/useAuth'
 import { getAuthenticationEnvironmentLabel } from '../auth/supabaseConfig'
 
@@ -39,7 +46,12 @@ export function LoginPage() {
   const { signIn, state } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
-  const [email, setEmail] = useState('')
+  const [accountLogin] = useState(deviceLogin)
+  const [registeredAccount] = useState(activeDeviceAccount)
+  const [email, setEmail] = useState(registeredAccount?.email ?? '')
+  const otherAccounts = listDeviceAccounts().filter(
+    ({ slot }) => slot !== activeAccountSlot,
+  )
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<LoginErrors>({})
   const [submitError, setSubmitError] = useState('')
@@ -62,6 +74,23 @@ export function LoginPage() {
       return
     }
 
+    if (
+      registeredAccount &&
+      registeredAccount.email.toLowerCase() !== email.trim().toLowerCase()
+    ) {
+      setSubmitError(
+        'Enter the email for this account, or return to switch accounts.',
+      )
+      return
+    }
+    const existing = otherAccounts.find(
+      (account) => account.email.toLowerCase() === email.trim().toLowerCase(),
+    )
+    if (accountLogin?.mode === 'add' && existing) {
+      switchDeviceAccount(existing.slot)
+      return
+    }
+
     setIsSubmitting(true)
     await signIn(email, password)
     setIsSubmitting(false)
@@ -80,6 +109,49 @@ export function LoginPage() {
         >
           <StatusPill>{getAuthenticationEnvironmentLabel()}</StatusPill>
         </PageHeader>
+
+        {accountLogin?.mode === 'switch' && state.status === 'signed-out' ? (
+          <p role="status" className="mt-4 text-sm">
+            Sign in again to continue with this account.
+          </p>
+        ) : null}
+        {accountLogin?.previous &&
+        accountLogin.previous.slot !== activeAccountSlot ? (
+          <Button
+            className="mt-4"
+            variant="ghost"
+            onClick={() => switchDeviceAccount(accountLogin.previous!.slot)}
+          >
+            Return to {accountLogin.previous.name}
+          </Button>
+        ) : null}
+        {otherAccounts.some(
+          ({ slot }) => slot !== accountLogin?.previous?.slot,
+        ) ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {otherAccounts
+              .filter(({ slot }) => slot !== accountLogin?.previous?.slot)
+              .map((account) => (
+                <Button
+                  key={account.slot}
+                  variant="ghost"
+                  onClick={() => switchDeviceAccount(account.slot)}
+                >
+                  Switch to {account.name}
+                </Button>
+              ))}
+          </div>
+        ) : null}
+
+        {registeredAccount ? (
+          <Button
+            className="mt-4"
+            variant="ghost"
+            onClick={() => switchDeviceAccount('new')}
+          >
+            Add account
+          </Button>
+        ) : null}
 
         <form
           aria-label="Login form"
