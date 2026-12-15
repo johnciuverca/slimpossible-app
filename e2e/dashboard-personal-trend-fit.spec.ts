@@ -408,5 +408,40 @@ for (const viewport of viewports) {
       path: test.info().outputPath(`personal-trend-${viewport.width}.png`),
       fullPage: true,
     })
+
+    const oneWeek = rangeControls.getByRole('button', {
+      name: 'Show last 1 week',
+    })
+    const allDates = rangeControls.getByRole('button', {
+      name: 'Show all dates',
+    })
+    const selectedColor = 'rgb(20, 84, 71)'
+    async function expectSegmentFill(button: typeof oneWeek) {
+      await expect(button).toHaveAttribute('aria-pressed', 'true')
+      if (compact) {
+        await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+        const label = button.locator('.group-overview-range-label')
+        await expect(label).toHaveCSS('background-color', selectedColor)
+        const buttonBox = (await button.boundingBox())!
+        const labelBox = (await label.boundingBox())!
+        const frame = (await rangeControls.boundingBox())!
+        expect(buttonBox.height).toBeGreaterThanOrEqual(44)
+        expect(buttonBox.width).toBeGreaterThanOrEqual(44)
+        expect(labelBox.y).toBeCloseTo(frame.y + 8, 0)
+        expect(labelBox.y + labelBox.height).toBeCloseTo(
+          frame.y + frame.height - 8,
+          0,
+        )
+      } else {
+        await expect(button).toHaveCSS('background-color', selectedColor)
+      }
+    }
+    await expectSegmentFill(allDates)
+    await oneWeek.press('Enter')
+    await expectSegmentFill(oneWeek)
+    await expect(oneWeek).toBeFocused()
+    await expect(oneWeek).toHaveCSS('outline-style', 'solid')
+    await allDates.click()
+    await expectSegmentFill(allDates)
   })
 }
