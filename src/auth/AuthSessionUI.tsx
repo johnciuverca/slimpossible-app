@@ -220,6 +220,7 @@ function AccountControl({
           name={name}
           activePhoto={avatarUrl}
           activePreset={avatarPreset}
+          onClose={sheetOpen ? () => sheet.current?.close() : undefined}
         />
       ) : null}
       <Button
@@ -337,13 +338,6 @@ function AccountControl({
             menu.current?.querySelector('summary')?.focus()
           }}
         >
-          <Button
-            className="float-right"
-            variant="ghost"
-            onClick={() => sheet.current?.close()}
-          >
-            Close
-          </Button>
           {options}
         </dialog>
       ) : null}

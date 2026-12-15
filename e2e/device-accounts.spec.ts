@@ -179,11 +179,36 @@ for (const width of [390, 1280]) {
     const profile = (name: string) =>
       page.getByLabel(`Profile and account for ${name}`)
     async function menu(name: string) {
-      await profile(name).click()
-      if (width === 390)
+      if (width === 390) {
+        await profile(name).press('Enter')
+        const sheet = page.getByRole('dialog', { name: 'Profile and accounts' })
+        await expect(sheet).toBeVisible()
+        const close = sheet.getByRole('button', { name: 'Close', exact: true })
+        const heading = sheet.getByRole('heading', { name: 'Switch account' })
+        const active = sheet.locator('[aria-current="true"]')
+        const [sheetBox, button, title, firstRow] = await Promise.all(
+          [sheet, close, heading, active].map((element) =>
+            element.boundingBox(),
+          ),
+        )
+        expect(button!.height).toBeGreaterThanOrEqual(44)
+        expect(button!.width).toBeGreaterThanOrEqual(44)
+        expect(button!.y + button!.height / 2).toBeCloseTo(
+          title!.y + title!.height / 2,
+          0,
+        )
+        expect(
+          sheetBox!.x + sheetBox!.width - button!.x - button!.width,
+        ).toBeGreaterThan(4)
+        expect(firstRow!.y - button!.y - button!.height).toBeGreaterThan(4)
+        await expect(close).toBeFocused()
+        await expect(close).toHaveCSS('outline-style', 'solid')
+      } else {
+        await profile(name).click()
         await expect(
-          page.getByRole('dialog', { name: 'Profile and accounts' }),
-        ).toBeVisible()
+          page.getByRole('button', { name: 'Close', exact: true }),
+        ).toHaveCount(0)
+      }
     }
     const groupChooser = () =>
       page.getByRole('button', { name: /^Choose group/ })

@@ -73,10 +73,12 @@ export function DeviceAccountOptions({
   name,
   activePhoto,
   activePreset,
+  onClose,
 }: {
   name: string
   activePhoto?: string
   activePreset: ProfileAvatarPresetId | null
+  onClose?: () => void
 }) {
   const [accounts, setAccounts] = useState(listDeviceAccounts)
   const [managing, setManaging] = useState(false)
@@ -117,9 +119,26 @@ export function DeviceAccountOptions({
 
   return (
     <section aria-label={managing ? 'Manage accounts' : 'Switch account'}>
-      <h2 className="px-2 py-2 text-base font-bold">
-        {managing ? 'Manage accounts' : 'Switch account'}
-      </h2>
+      <div
+        className={
+          onClose
+            ? 'mb-2 flex items-center justify-between gap-3 px-2'
+            : undefined
+        }
+      >
+        <h2 className={`text-base font-bold${onClose ? '' : ' px-2 py-2'}`}>
+          {managing ? 'Manage accounts' : 'Switch account'}
+        </h2>
+        {onClose ? (
+          <Button
+            className="min-h-11 min-w-11 shrink-0"
+            variant="ghost"
+            onClick={onClose}
+          >
+            Close
+          </Button>
+        ) : null}
+      </div>
       <ul className="space-y-1">
         {[active, ...others].map((account) => {
           const selected = account.slot === activeAccountSlot
