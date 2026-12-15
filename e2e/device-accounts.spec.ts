@@ -95,9 +95,30 @@ for (const width of [390, 1280]) {
         if (account) removed.push(account.name)
         return route.fulfill({ status: 204 })
       }
+      const avatarPath = `${ava.id}/avatar.png`
+      if (
+        url.pathname === `/storage/v1/object/sign/profile-avatars/${avatarPath}`
+      ) {
+        if (request.method() === 'POST') {
+          expect(account?.id).toBe(ava.id)
+          return reply({
+            signedURL: `/object/sign/profile-avatars/${avatarPath}?token=synthetic`,
+          })
+        }
+        return route.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#aaa"/></svg>',
+        })
+      }
       if (!account) return reply([], 200)
       if (url.pathname === '/rest/v1/profiles') {
-        return reply({ id: account.id, display_name: account.name })
+        expect(url.searchParams.get('id')).toBe(`eq.${account.id}`)
+        return reply({
+          id: account.id,
+          display_name: account.name,
+          avatar_path: account === ava ? avatarPath : null,
+          avatar_preset_id: null,
+        })
       }
       if (url.pathname === '/rest/v1/challenges') {
         return reply([
@@ -192,7 +213,31 @@ for (const width of [390, 1280]) {
     await page.reload()
     await expect(profile(mia.name)).toBeVisible()
     await menu(mia.name)
-    await page.getByRole('button', { name: 'Ava', exact: true }).click()
+    const accountMenu = page.getByRole('region', { name: 'Switch account' })
+    const avaRow = accountMenu.getByRole('button', { name: 'Ava', exact: true })
+    const miaRow = accountMenu.locator('[aria-current="true"]')
+    await expect(miaRow).toContainText('Active')
+    await expect(miaRow.locator('.device-account-avatar')).toHaveText('M')
+    await expect(avaRow.locator('img')).toHaveAttribute(
+      'src',
+      new RegExp(ava.id),
+    )
+    await expect
+      .poll(() =>
+        avaRow
+          .locator('img')
+          .evaluate((img: HTMLImageElement) => img.naturalWidth),
+      )
+      .toBeGreaterThan(0)
+    await expect(avaRow).not.toContainText('›')
+    await expect(miaRow).not.toContainText('✓')
+    await expect(
+      accountMenu.getByRole('button', { name: 'Add account' }),
+    ).toHaveText('Add account ＋')
+    await expect(
+      accountMenu.getByRole('button', { name: 'Manage accounts' }),
+    ).toHaveText('Manage accounts ⚙')
+    await avaRow.click()
     await expect(profile(ava.name)).toBeVisible()
     expect(signedIn).toEqual(['Ava', 'Mia'])
 

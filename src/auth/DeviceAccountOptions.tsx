@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '../components/ui'
 import { createSupabaseBrowserClient } from '../data/supabase/client'
 import {
@@ -9,7 +9,75 @@ import {
   type DeviceAccount,
 } from './deviceAccounts'
 
-export function DeviceAccountOptions({ name }: { name: string }) {
+import { createSupabaseAuthGateway } from './supabaseAuth'
+import type { ProfileAvatarState } from './context'
+import type { ProfileAvatarPresetId } from './profileAvatar'
+import { ProfileAvatarImage } from './ProfileAvatarImage'
+
+function AccountAvatar({
+  account,
+  selected,
+  activePhoto,
+  activePreset,
+}: {
+  account: DeviceAccount
+  selected: boolean
+  activePhoto?: string
+  activePreset: ProfileAvatarPresetId | null
+}) {
+  const { slot, email, name } = account
+  const [avatar, setAvatar] = useState<ProfileAvatarState>()
+  const [failedPhoto, setFailedPhoto] = useState<string>()
+  useEffect(() => {
+    if (selected) return
+    let current = true
+    const gateway = createSupabaseAuthGateway(slot)
+    void gateway
+      .getSession()
+      .then(async (user) => {
+        if (!current || user?.email.toLowerCase() !== email.toLowerCase())
+          return
+        const photo = await gateway.getProfileAvatar?.(user)
+        if (current) setAvatar(photo)
+      })
+      .catch(() => undefined)
+    return () => {
+      current = false
+    }
+  }, [email, selected, slot])
+  const photo = selected ? activePhoto : avatar?.signedUrl
+  const preset = selected ? activePreset : avatar?.presetId
+
+  return (
+    <span className="device-account-avatar" aria-hidden="true">
+      {photo && photo !== failedPhoto ? (
+        <img
+          src={photo}
+          alt=""
+          draggable={false}
+          onError={() => setFailedPhoto(photo)}
+        />
+      ) : preset ? (
+        <ProfileAvatarImage
+          avatarId={preset}
+          className="size-full object-cover"
+        />
+      ) : (
+        name.charAt(0).toUpperCase()
+      )}
+    </span>
+  )
+}
+
+export function DeviceAccountOptions({
+  name,
+  activePhoto,
+  activePreset,
+}: {
+  name: string
+  activePhoto?: string
+  activePreset: ProfileAvatarPresetId | null
+}) {
   const [accounts, setAccounts] = useState(listDeviceAccounts)
   const [managing, setManaging] = useState(false)
   const [confirm, setConfirm] = useState<DeviceAccount>()
@@ -57,11 +125,16 @@ export function DeviceAccountOptions({ name }: { name: string }) {
           const selected = account.slot === activeAccountSlot
           const identity = (
             <>
-              <span className="device-account-avatar" aria-hidden="true">
-                {account.name.charAt(0).toUpperCase()}
-              </span>
+              <AccountAvatar
+                account={account}
+                selected={selected}
+                activePhoto={activePhoto}
+                activePreset={activePreset}
+              />
               <span className="min-w-0 flex-1 wrap-anywhere">
-                <span className="block font-bold">{account.name}</span>
+                <span className="device-account-name block font-bold">
+                  {account.name}
+                </span>
                 {selected ? (
                   <span className="block text-xs">Active</span>
                 ) : null}
@@ -72,10 +145,10 @@ export function DeviceAccountOptions({ name }: { name: string }) {
             <li key={account.slot}>
               {selected || managing ? (
                 <div
+                  aria-current={selected ? 'true' : undefined}
                   className={`device-account-row${selected ? ' is-active' : ''}`}
                 >
                   {identity}
-                  {selected ? <span aria-hidden="true">✓</span> : null}
                 </div>
               ) : (
                 <button
@@ -85,7 +158,6 @@ export function DeviceAccountOptions({ name }: { name: string }) {
                   type="button"
                 >
                   {identity}
-                  <span aria-hidden="true">›</span>
                 </button>
               )}
               {managing ? (
@@ -146,7 +218,10 @@ export function DeviceAccountOptions({ name }: { name: string }) {
               onClick={() => switchDeviceAccount('new')}
               variant="ghost"
             >
-              <span aria-hidden="true">＋</span> Add account
+              Add account{' '}
+              <span aria-hidden="true" className="ml-1">
+                ＋
+              </span>
             </Button>
             <Button
               className="w-full justify-start"
@@ -156,7 +231,10 @@ export function DeviceAccountOptions({ name }: { name: string }) {
               }}
               variant="ghost"
             >
-              <span aria-hidden="true">⚙</span> Manage accounts
+              Manage accounts{' '}
+              <span aria-hidden="true" className="ml-1">
+                ⚙
+              </span>
             </Button>
           </>
         )}

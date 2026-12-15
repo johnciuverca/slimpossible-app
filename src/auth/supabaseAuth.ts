@@ -106,9 +106,12 @@ export function mapSupabaseAuthError(
   return 'We could not update your password. Request a new recovery link.'
 }
 
-export function createSupabaseAuthGateway(): AuthGateway {
-  const clientResult = createSupabaseBrowserClient()
-  let validateRestoredAccount = deviceLogin()?.mode === 'switch'
+export function createSupabaseAuthGateway(
+  slot = activeAccountSlot,
+): AuthGateway {
+  const clientResult = createSupabaseBrowserClient(undefined, slot)
+  let validateRestoredAccount =
+    slot === activeAccountSlot && deviceLogin()?.mode === 'switch'
 
   function getConfiguredClient() {
     if (clientResult.state !== 'configured')

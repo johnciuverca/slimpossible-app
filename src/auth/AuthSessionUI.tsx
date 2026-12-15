@@ -110,6 +110,7 @@ function AccountControl({
   const [passwordSaving, setPasswordSaving] = useState(false)
   const [confirmProfileDismiss, setConfirmProfileDismiss] = useState(false)
   const menu = useRef<HTMLDetailsElement>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
   const sheet = useRef<HTMLDialogElement>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   useEffect(() => {
@@ -214,7 +215,13 @@ function AccountControl({
   }
   const options = (
     <>
-      {supportsDeviceAccounts ? <DeviceAccountOptions name={name} /> : null}
+      {supportsDeviceAccounts ? (
+        <DeviceAccountOptions
+          name={name}
+          activePhoto={avatarUrl}
+          activePreset={avatarPreset}
+        />
+      ) : null}
       <Button
         aria-label="Profile"
         className="w-full justify-start"
@@ -244,6 +251,7 @@ function AccountControl({
     <>
       <details
         ref={menu}
+        onToggle={(event) => setMenuOpen(event.currentTarget.open)}
         className="account-control relative"
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
@@ -315,7 +323,7 @@ function AccountControl({
         <div
           className={`account-options absolute right-0 z-30 mt-2 rounded-xl border border-line bg-panel p-2 shadow-panel ${supportsDeviceAccounts ? 'device-account-dropdown' : 'w-44'}`}
         >
-          {!sheetOpen ? options : null}
+          {!sheetOpen && (!supportsDeviceAccounts || menuOpen) ? options : null}
         </div>
       </details>
       {sheetOpen ? (

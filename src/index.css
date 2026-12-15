@@ -2740,3 +2740,17 @@ button.group-switcher-name {
   background: var(--color-page);
   color: var(--color-ink);
 }
+
+.device-account-name {
+  font-size: 0.75em;
+}
+
+.device-account-avatar {
+  overflow: hidden;
+}
+
+.device-account-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
